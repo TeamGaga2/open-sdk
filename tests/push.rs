@@ -1,0 +1,251 @@
+//! 推送连接：收帧、断线重连、握手失败、空闲检测。用本地 WebSocket 服务模拟平台。
+
+// 握手回调的签名由 tungstenite 规定
+#![allow(clippy::result_large_err)]
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use futures_util::{SinkExt, StreamExt};
+use teamgaga_bot::push::{Event, PushError, PushFilter};
+use teamgaga_bot::{ChannelId, Client, Config};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
+use tokio_tungstenite::tungstenite::Message as WsMessage;
+
+const TOKEN: &str = "push-token";
+
+fn client_for(addr: std::net::SocketAddr) -> Client {
+    Client::from_config(
+        Config::builder()
+            .token(TOKEN)
+            .base_url(format!("http://{addr}/api"))
+            .build()
+            .unwrap(),
+    )
+    .unwrap()
+}
+
+const FRAME: &str = r#"{"im":[{"message_id":"2","channel_id":"1","user_id":"7","channel_type":0,"content":"hi"}],"event":[{"action":"Reaction","channel_id":"1","message_id":"2","user_id":"7","data":{"name":"👍"}}]}"#;
+
+/// 接受一条 WebSocket 连接，记录握手请求的 URI 和鉴权头。
+async fn accept(
+    listener: &TcpListener,
+    seen: Arc<Mutex<Vec<(String, String)>>>,
+) -> tokio_tungstenite::WebSocketStream<TcpStream> {
+    let (tcp, _) = listener.accept().await.unwrap();
+    tokio_tungstenite::accept_hdr_async(tcp, move |req: &Request, resp: Response| {
+        let auth = req
+            .headers()
+            .get("authorization")
+            .map(|v| v.to_str().unwrap().to_string())
+            .unwrap_or_default();
+        seen.lock().unwrap().push((req.uri().to_string(), auth));
+        Ok(resp)
+    })
+    .await
+    .unwrap()
+}
+
+/// 对下一条 TCP 连接直接回一个 HTTP 响应，模拟握手被拒。
+async fn reject(listener: &TcpListener, status_line: &str, body: &str) {
+    let (mut tcp, _) = listener.accept().await.unwrap();
+    let mut buf = [0u8; 4096];
+    let _ = tcp.read(&mut buf).await.unwrap();
+    let response = format!(
+        "HTTP/1.1 {status_line}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    tcp.write_all(response.as_bytes()).await.unwrap();
+    tcp.shutdown().await.unwrap();
+}
+
+async fn next_event(stream: &mut teamgaga_bot::push::PushStream) -> Event {
+    tokio::time::timeout(Duration::from_secs(10), stream.next())
+        .await
+        .expect("timed out waiting for an event")
+        .expect("stream ended")
+        .expect("stream yielded an error")
+}
+
+#[tokio::test]
+async fn receives_messages_and_events() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let server_seen = seen.clone();
+    let server = tokio::spawn(async move {
+        let mut ws = accept(&listener, server_seen).await;
+        ws.send(WsMessage::Ping(Vec::new().into())).await.unwrap();
+        ws.send(WsMessage::Text(FRAME.into())).await.unwrap();
+        // 客户端应回应心跳
+        loop {
+            match ws.next().await {
+                Some(Ok(WsMessage::Pong(_))) => return true,
+                Some(Ok(_)) => continue,
+                _ => return false,
+            }
+        }
+    });
+
+    let client = client_for(addr);
+    let mut stream = client
+        .push()
+        .filter(PushFilter::Messages)
+        .batch_limit(100)
+        .connect()
+        .await
+        .unwrap();
+
+    let Event::Message(message) = next_event(&mut stream).await else {
+        panic!("expected a message")
+    };
+    assert_eq!(message.channel_id, ChannelId::new(1));
+    assert_eq!(message.content.as_deref(), Some("hi"));
+    assert!(matches!(next_event(&mut stream).await, Event::Reaction(_)));
+    assert!(server.await.unwrap(), "client did not answer the heartbeat");
+
+    let (uri, auth) = seen.lock().unwrap()[0].clone();
+    assert_eq!(uri, "/api/bot/ws?filter=im&limit=100");
+    assert_eq!(auth, format!("Bot {TOKEN}"));
+}
+
+#[tokio::test]
+async fn reconnects_after_server_closes() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let server_seen = seen.clone();
+    tokio::spawn(async move {
+        // 第一条连接：推一帧后关闭（模拟被接管或网关断开）
+        let mut ws = accept(&listener, server_seen.clone()).await;
+        ws.send(WsMessage::Text(FRAME.into())).await.unwrap();
+        ws.close(None).await.unwrap();
+        // 第二条连接：重连上来后继续推送
+        let mut ws = accept(&listener, server_seen).await;
+        ws.send(WsMessage::Text(FRAME.into())).await.unwrap();
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    });
+
+    let mut stream = client_for(addr).push().connect().await.unwrap();
+    assert!(matches!(next_event(&mut stream).await, Event::Message(_)));
+    assert!(matches!(next_event(&mut stream).await, Event::Reaction(_)));
+    let Event::Reconnecting { attempt, delay, .. } = next_event(&mut stream).await else {
+        panic!("expected a reconnect notice")
+    };
+    assert_eq!(attempt, 1);
+    assert!(delay >= Duration::from_secs(1));
+    assert!(matches!(next_event(&mut stream).await, Event::Reconnected));
+    assert!(matches!(next_event(&mut stream).await, Event::Message(_)));
+    assert_eq!(seen.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn idle_connection_is_detected() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        // 建连后一声不吭，也不读：模拟半开连接
+        let _ws = accept(&listener, seen.clone()).await;
+        let _ws2 = accept(&listener, seen).await;
+        tokio::time::sleep(Duration::from_secs(10)).await;
+    });
+
+    let mut stream = client_for(addr)
+        .push()
+        .idle_timeout(Duration::from_millis(300))
+        .connect()
+        .await
+        .unwrap();
+    let Event::Reconnecting { reason, .. } = next_event(&mut stream).await else {
+        panic!("expected a reconnect notice")
+    };
+    assert_eq!(reason, PushError::IdleTimeout.to_string());
+}
+
+#[tokio::test]
+async fn handshake_business_codes() {
+    for (status_line, body, check) in [
+        (
+            "200 OK",
+            r#"{"status":false,"code":1002,"message":"","data":null}"#,
+            (|e: &PushError| matches!(e, PushError::PushDisabled)) as fn(&PushError) -> bool,
+        ),
+        (
+            "200 OK",
+            r#"{"status":false,"code":4301,"message":"","data":null}"#,
+            |e| matches!(e, PushError::ConnectionLimit),
+        ),
+        (
+            "401 Unauthorized",
+            r#"{"status":false,"code":1103,"message":"","data":null}"#,
+            |e| matches!(e, PushError::Unauthorized),
+        ),
+        (
+            "403 Forbidden",
+            r#"{"status":false,"code":1002,"message":"","data":null}"#,
+            |e| matches!(e, PushError::AppDisabled),
+        ),
+    ] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { reject(&listener, status_line, body).await });
+        let err = client_for(addr).push().connect().await.unwrap_err();
+        assert!(check(&err), "{status_line} {body} -> {err:?}");
+        server.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn fatal_error_during_reconnect_ends_the_stream() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let mut ws = accept(&listener, Arc::new(Mutex::new(Vec::new()))).await;
+        ws.close(None).await.unwrap();
+        drop(ws);
+        // Token 在此期间被重置
+        reject(&listener, "401 Unauthorized", "{}").await;
+    });
+
+    let mut stream = client_for(addr).push().connect().await.unwrap();
+    assert!(matches!(
+        next_event(&mut stream).await,
+        Event::Reconnecting { .. }
+    ));
+    let item = tokio::time::timeout(Duration::from_secs(10), stream.next())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(matches!(item, Err(PushError::Unauthorized)), "{item:?}");
+    assert!(stream.next().await.is_none());
+}
+
+#[tokio::test]
+async fn dropping_the_stream_closes_the_connection() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let mut ws = accept(&listener, Arc::new(Mutex::new(Vec::new()))).await;
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                match ws.next().await {
+                    Some(Ok(WsMessage::Close(_))) | None => return true,
+                    Some(Ok(_)) => continue,
+                    Some(Err(_)) => return true,
+                }
+            }
+        })
+        .await
+        .unwrap_or(false)
+    });
+
+    let stream = client_for(addr).push().connect().await.unwrap();
+    drop(stream);
+    assert!(
+        server.await.unwrap(),
+        "server did not see the connection close"
+    );
+}
