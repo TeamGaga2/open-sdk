@@ -42,6 +42,7 @@ impl Client {
             title: None,
             ephemeral_to: None,
             quote_id: None,
+            nonce: None,
         }
     }
 
@@ -317,6 +318,7 @@ pub struct SendMarkdownMessage {
     title: Option<String>,
     ephemeral_to: Option<Vec<UserId>>,
     quote_id: Option<MessageId>,
+    nonce: Option<i64>,
 }
 
 service_error! {
@@ -362,6 +364,12 @@ impl SendMarkdownMessage {
         self
     }
 
+    /// 客户端自定义的 nonce。
+    pub fn nonce(mut self, nonce: i64) -> Self {
+        self.nonce = Some(nonce);
+        self
+    }
+
     /// 发送请求。
     pub async fn send(self) -> Result<SentMessage, SdkError<SendMarkdownMessageError>> {
         let channel_id = required(self.channel_id, "channel_id")?;
@@ -383,6 +391,9 @@ impl SendMarkdownMessage {
         }
         if let Some(quote) = self.quote_id {
             body["quote_id"] = quote.to_string().into();
+        }
+        if let Some(nonce) = self.nonce {
+            body["nonce"] = nonce.to_string().into();
         }
         let data = self
             .client
