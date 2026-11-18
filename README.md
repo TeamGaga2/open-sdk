@@ -1,15 +1,17 @@
 # teamgaga-bot
 
-TeamGaGa 开放平台的 Rust Bot SDK。它把平台的 **Bot 接口**逐个映射为可以直接调用的方法，并通过**推送连接**实时接收消息和事件。只需一个 Bot Token。
+English | [简体中文](README.zh-CN.md)
 
-- 只提供 async 接口，基于 tokio 与 reqwest，TLS 使用 rustls
-- 一个 `Client` 内部持有一个 HTTP 连接池，可 `clone` 共享
-- 调用方式参照 AWS SDK：每个接口一个方法，链式设置参数，`send()` 发出
-- 默认不自动重试
+A Rust Bot SDK for the TeamGaGa open platform. It maps each **Bot API** to a method you can call directly, and receives messages and events in real time over a **push connection**. All you need is a Bot Token.
 
-## 快速上手
+- Async only, built on tokio and reqwest, with TLS via rustls
+- One `Client` holds one HTTP connection pool and can be shared with `clone`
+- The call style follows the AWS SDK: one method per API, chain the parameters, then `send()`
+- No automatic retries by default
 
-目前只在公司 GitLab 发布，用 git 依赖引用，固定到发布标签：
+## Quick start
+
+The crate is published only on the company GitLab for now. Depend on it by git and pin a release tag:
 
 ```toml
 [dependencies]
@@ -17,7 +19,7 @@ teamgaga-bot = { git = "https://git.teamgaga.com/teamgaga/server/teamgaga-bot.gi
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-拉取私有仓库需要本机 git 有 git.teamgaga.com 的凭据。若 cargo 报认证失败，在 `~/.cargo/config.toml` 里加上：
+Fetching the private repository requires git credentials for git.teamgaga.com on this machine. If cargo reports an authentication failure, add this to `~/.cargo/config.toml`:
 
 ```toml
 [net]
@@ -38,7 +40,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             client
                 .send_message()
                 .channel_id(message.channel_id)
-                .content("收到")
+                .content("got it")
                 .send()
                 .await?;
         }
@@ -47,30 +49,30 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-更多示例见 [`examples/`](examples)：
+More examples are in [`examples/`](examples):
 
-| 示例 | 内容 |
+| Example | What it does |
 |---|---|
-| `echo_bot` | 用推送连接收消息并自动回复 |
-| `send_markdown` | 发送 Markdown 消息 |
-| `register_commands` | 安装斜杠命令，处理命令事件 |
-| `list_members` | 分页查询社区成员和身份组成员 |
-| `smoke` | 对真实环境逐个调用全部接口的冒烟测试，见下文 |
+| `echo_bot` | Receive messages over the push connection and reply automatically |
+| `send_markdown` | Send a Markdown message |
+| `register_commands` | Install slash commands and handle command events |
+| `list_members` | Page through community members and role members |
+| `smoke` | Call every API against a real environment; see below |
 
 ```sh
 TGG_BOT_TOKEN=xxx cargo run --example echo_bot
 ```
 
-## 配置
+## Configuration
 
 ```rust
 use std::time::Duration;
 use teamgaga_bot::{Client, Config};
 
-// 只需 Token，其余取缺省值
+// Token only; everything else uses defaults
 let client = Client::new("your-bot-token")?;
 
-// 自定义地址与超时
+// Custom base URL and timeout
 let config = Config::builder()
     .token("your-bot-token")
     .base_url("https://test.example.com/api")
@@ -78,26 +80,26 @@ let config = Config::builder()
     .build()?;
 let client = Client::from_config(config)?;
 
-// 从环境变量读取
+// Read from environment variables
 let client = Client::from_env()?;
 ```
 
-| 配置 | 缺省值 | 环境变量 |
+| Setting | Default | Environment variable |
 |---|---|---|
-| Bot Token | 无，必填 | `TGG_BOT_TOKEN` |
-| 服务地址 `base_url` | `https://open.teamgaga.com/api`（生产） | `TGG_BASE_URL` |
-| 请求超时 `timeout` | 30 秒 | — |
-| 连接超时 `connect_timeout` | 10 秒 | — |
+| Bot Token | none, required | `TGG_BOT_TOKEN` |
+| Service URL `base_url` | `https://open.teamgaga.com/api` (production) | `TGG_BASE_URL` |
+| Request timeout `timeout` | 30 seconds | — |
+| Connect timeout `connect_timeout` | 10 seconds | — |
 
-- **服务地址必须带 `/api` 前缀**，网关只转发这个路径下的请求。自定义地址时请保留它，否则 SDK 会打一条告警日志。
-- SDK 不内置测试环境地址，连测试环境时请自行设置。
-- Token 不会出现在 `Debug` 输出、日志和错误信息里。
+- **The service URL must include the `/api` prefix.** The gateway only forwards requests under that path. Keep it when you set a custom URL, or the SDK logs a warning.
+- The SDK does not ship a built-in test-environment URL. Set one yourself when talking to a test environment.
+- The token never appears in `Debug` output, logs, or error messages.
 
-### 连接复用
+### Connection reuse
 
-`Client` 内部只有一个连接池，`clone` 出来的实例共享它。**请在整个程序里复用同一个 `Client`**，把它 `clone` 给各个任务，不要每次请求都新建。
+A `Client` holds a single connection pool, and cloned instances share it. **Reuse one `Client` for the whole program.** Clone it into tasks. Do not build a new client for every request.
 
-## 调用接口
+## Calling an API
 
 ```rust
 use teamgaga_bot::{ChannelId, MessageId};
@@ -112,47 +114,47 @@ let sent = client
 println!("{}", sent.message_id);
 ```
 
-- 必填参数缺失或取值非法时，`send()` 直接返回 `SdkError::Build`，**不会发出请求**。消息长度、命令数量、卡槽格式、链接格式等规则都在本地校验。
-- 频道、消息、用户、社区、身份组等 ID 各有独立类型（`ChannelId`、`MessageId`、`UserId`、`CommunityId`、`RoleId`、`BotId`、`CommandId`），编译期就能拦住传错 ID。它们都实现了 `From<u64>` 和 `FromStr`。
+- If a required parameter is missing or a value is invalid, `send()` returns `SdkError::Build` and **does not send a request**. Message length, command count, slot format, and link format are all checked locally.
+- Channel, message, user, community, and role IDs each have their own type (`ChannelId`, `MessageId`, `UserId`, `CommunityId`, `RoleId`, `BotId`, `CommandId`), so passing the wrong ID is a compile error. They all implement `From<u64>` and `FromStr`.
 
-### 接口一览
+### API overview
 
-| 分类 | 方法 |
+| Group | Methods |
 |---|---|
 | Bot | `get_me` |
-| 社区 | `get_community`、`get_member_count`、`get_community_owner`、`get_invite_code_status` |
-| 成员 | `list_members`、`list_role_members`、`list_roles`、`update_member_roles`、`mute_member`、`unmute_member`、`unban_member` |
-| 频道 | `list_channels`、`create_link_channel`、`update_link_channel` |
-| 消息 | `send_message`、`send_markdown_message`、`batch_send_message`、`get_message`、`edit_message`、`retract_message`、`set_reaction`、`set_message_slots` |
-| 用户 | `get_user`、`set_user_card`、`delete_user_card` |
-| 斜杠命令 | `install_commands`、`update_command`、`delete_command` |
-| 推送 | `push` |
+| Community | `get_community`, `get_member_count`, `get_community_owner`, `get_invite_code_status` |
+| Members | `list_members`, `list_role_members`, `list_roles`, `update_member_roles`, `mute_member`, `unmute_member`, `unban_member` |
+| Channels | `list_channels`, `create_link_channel`, `update_link_channel` |
+| Messages | `send_message`, `send_markdown_message`, `batch_send_message`, `get_message`, `edit_message`, `retract_message`, `set_reaction`, `set_message_slots` |
+| Users | `get_user`, `set_user_card`, `delete_user_card` |
+| Slash commands | `install_commands`, `update_command`, `delete_command` |
+| Push | `push` |
 
-几个容易踩的点：
+A few easy mistakes:
 
-- `send_message` **不设置 `allow_user_reactions` 时，服务端会禁止用户给这条消息新增表态**。需要用户表态请显式传 `true`。
-- `batch_send_message` 不返回业务错误，发送失败的频道在 `failed_channel_ids` 里；一次最多处理 10 个频道，超出部分直接计入失败。
-- `install_commands` 是**覆盖式**的：本次传入的命令集合会替换 Bot 现有的全部命令，最多 25 个。命令接口需要 `bot_id`，可以从 `get_me` 拿到。
-- `User::registered_at` 是**账号注册时间**，不是入群时间；入群时间是 `community_joined_at`，只在带社区查询且用户是成员时才有。
-- Markdown 方言对齐 Discord：加粗只认 `**文字**`，`__文字__` 是下划线；单个换行即换行；暂不支持提及用户与身份组。
+- If `send_message` **does not set `allow_user_reactions`, the server forbids users from adding new reactions** to that message. Pass `true` explicitly when users should be able to react.
+- `batch_send_message` does not return a service error. Channels that fail to send are listed in `failed_channel_ids`. One call handles at most 10 channels; the rest are counted as failures immediately.
+- `install_commands` is a **full replace**: the command set you pass replaces every command the bot currently has, up to 25. Command APIs need a `bot_id`, which you can get from `get_me`.
+- `User::registered_at` is the **account registration time**, not the time the user joined the community. Join time is `community_joined_at`, and it is present only when the query includes a community and the user is a member.
+- The Markdown dialect matches Discord: bold is only `**text**`, and `__text__` is underline. A single newline is a line break. Mentions of users and roles are not supported yet.
 
-### 分页
+### Pagination
 
-列表接口只做单页查询，翻页由你自己控制。两个分页接口的规则不同：
+List APIs return a single page. You control paging. The two paginated APIs follow different rules:
 
-| 接口 | 翻页方式 | 何时结束 |
+| API | How to page | When to stop |
 |---|---|---|
-| `list_members` 社区成员 | `.page(n)`，页码从 1 开始 | 返回数量少于 `.limit()` |
-| `list_role_members` 身份组成员 | `.after(user_id)`，传上一页最后一个成员 | **只能以返回空页判断**。服务端会过滤部分用户，不满一页不代表结束 |
+| `list_members` (community members) | `.page(n)`, pages start at 1 | The returned count is less than `.limit()` |
+| `list_role_members` (role members) | `.after(user_id)`, pass the last member of the previous page | **Stop only on an empty page.** The server filters some users, so a short page does not mean you are done |
 
-- 社区成员列表的排序不稳定，翻页过程中如果有成员进出，结果可能重复或遗漏。
-- 身份组成员列表每页最多 50 条；带关键词搜索时分页参数无效，固定返回前 20 条。
+- Community member order is unstable. If members join or leave while you page, results can repeat or skip people.
+- Role member pages hold at most 50 entries. With a keyword search, paging parameters are ignored and the API always returns the first 20 matches.
 
-完整写法见 [`examples/list_members.rs`](examples/list_members.rs)。
+See [`examples/list_members.rs`](examples/list_members.rs) for a complete example.
 
-## 错误处理
+## Error handling
 
-每个接口返回 `Result<T, SdkError<E>>`，`E` 是该接口自己的错误枚举：
+Every API returns `Result<T, SdkError<E>>`, where `E` is that API's own error enum:
 
 ```rust
 use teamgaga_bot::operation::message::GetMessageError;
@@ -160,38 +162,38 @@ use teamgaga_bot::SdkError;
 
 match client.get_message().channel_id(c).message_id(m).send().await {
     Ok(message) => println!("{}", message.content),
-    Err(SdkError::Service(GetMessageError::NotFound)) => println!("消息不存在或已撤回"),
+    Err(SdkError::Service(GetMessageError::NotFound)) => println!("message does not exist or was retracted"),
     Err(SdkError::Service(GetMessageError::Unhandled { code, message })) => {
-        println!("未识别的业务码 {code}: {message}")
+        println!("unrecognized service code {code}: {message}")
     }
-    Err(err) if err.is_retryable() => println!("可以稍后重试: {err}"),
+    Err(err) if err.is_retryable() => println!("retry later: {err}"),
     Err(err) => return Err(err.into()),
 }
 ```
 
-所有接口共有的错误是 `SdkError` 的变体：
+Errors shared by every API are variants of `SdkError`:
 
-| 变体 | 含义 | 可重试 |
+| Variant | Meaning | Retryable |
 |---|---|---|
-| `Build` | 参数缺失或非法，请求未发出 | 否 |
-| `Unauthorized` | Bot Token 无效 | 否 |
-| `AppDisabled` | 应用已停用 | 否 |
-| `RateLimited` | 被限流 | 是 |
-| `Timeout` | 请求超时 | 是 |
-| `Network` | 网络错误 | 是 |
-| `Http` | 非预期的 HTTP 状态码 | 5xx 是 |
-| `Decode` | 响应无法解析 | 否 |
-| `Service(E)` | 接口自己的业务错误 | 视情况 |
+| `Build` | A parameter is missing or invalid; the request was not sent | No |
+| `Unauthorized` | The Bot Token is invalid | No |
+| `AppDisabled` | The app is disabled | No |
+| `RateLimited` | The request was rate limited | Yes |
+| `Timeout` | The request timed out | Yes |
+| `Network` | A network error | Yes |
+| `Http` | An unexpected HTTP status | Yes for 5xx |
+| `Decode` | The response could not be parsed | No |
+| `Service(E)` | A service error specific to this API | Depends |
 
-- 接口错误枚举只为确定会出现的失败原因命名变体，**SDK 不认识的业务码统一落入 `Unhandled { code, message }`**，保留原始业务码和信息。
-- 所有错误枚举都是 `#[non_exhaustive]`，以后补充具名变体不算破坏性升级，匹配时请保留通配分支。
-- 本地校验失败的变体（如 `SendMessageError::NotDelivered`）的 `code()` 返回 `None`。
+- An API error enum names only the failure reasons that are known to occur. **Service codes the SDK does not recognize all fall into `Unhandled { code, message }`**, which keeps the original code and message.
+- Every error enum is `#[non_exhaustive]`. Adding a named variant later is not a breaking change. Keep a wildcard arm when you match.
+- Variants produced by local validation (for example `SendMessageError::NotDelivered`) return `None` from `code()`.
 
-### 不自动重试
+### No automatic retries
 
-SDK 不内置任何重试。发消息、改身份组等写接口没有幂等保护，自动重试可能导致重复执行。`is_retryable()` 告诉你这类错误重试后是否可能成功，是否重试、怎么退避由你决定。注意**写接口超时后，请求可能已经在服务端执行过**。
+The SDK never retries on its own. Write APIs such as sending a message or changing roles have no idempotency protection, so an automatic retry can run the operation twice. `is_retryable()` tells you whether a retry might succeed. Whether to retry, and how to back off, is up to you. After a write times out, **the request may already have run on the server**.
 
-## 推送连接
+## Push connection
 
 ```rust
 use teamgaga_bot::push::{Event, PushFilter};
@@ -199,64 +201,73 @@ use teamgaga_bot::push::{Event, PushFilter};
 let mut stream = client.push().filter(PushFilter::All).connect().await?;
 while let Some(item) = stream.next().await {
     match item? {
-        Event::Message(message) => { /* 频道消息 */ }
-        Event::InteractionCreate(e) => { /* 斜杠命令，e.data 为命令数据 */ }
+        Event::Message(message) => { /* channel message */ }
+        Event::InteractionCreate(e) => { /* slash command; e.data is the command payload */ }
         Event::Reaction(e) | Event::MemberJoin(e) | Event::MemberLeave(e) => { /* ... */ }
-        Event::Reconnecting { attempt, delay, reason } => { /* 断线，即将重连 */ }
-        Event::Reconnected => { /* 重连成功 */ }
-        Event::Unknown { action, raw_json } => { /* SDK 不认识的内容 */ }
+        Event::Reconnecting { attempt, delay, reason } => { /* disconnected, about to reconnect */ }
+        Event::Reconnected => { /* reconnected */ }
+        Event::Unknown { action, raw_json } => { /* content the SDK does not recognize */ }
         _ => {}
     }
 }
 ```
 
-- 握手、回应心跳、断线自动重连由 SDK 处理。重连间隔从 1 秒起倍增，最长 60 秒，每次重连前后都会通过 `Reconnecting` / `Reconnected` 通知你。
-- 90 秒收不到任何数据（服务端每 30 秒发一次心跳）即判定连接已断并重连，可用 `.idle_timeout()` 调整。
-- 遇到无法恢复的情况（Token 无效、应用停用、平台未开启推送）会停止重连，流里给出 `Err(PushError)` 后结束。服务端连接数已满时会等待后重连。
-- `PushStream` 实现了 `futures::Stream`，也可以直接调用 `stream.next().await`。丢弃它即关闭连接。
+- The SDK handles the handshake, heartbeat replies, and automatic reconnects. The reconnect delay starts at 1 second and doubles, up to 60 seconds. You are notified with `Reconnecting` / `Reconnected` around each attempt.
+- If no data arrives for 90 seconds (the server sends a heartbeat every 30 seconds), the connection is treated as dead and reconnected. Adjust this with `.idle_timeout()`.
+- Unrecoverable cases (invalid token, disabled app, push not enabled on the platform) stop reconnecting. The stream yields `Err(PushError)` and then ends. When the server connection limit is full, the SDK waits and reconnects.
+- `PushStream` implements `futures::Stream`. You can also call `stream.next().await` directly. Dropping it closes the connection.
 
-### 需要知道的限制
+### Limits to know about
 
-- **离线期间的内容会排队**：平台给每个 Bot 留一个队列（最多 10000 条，超出丢最旧的），断线或程序没运行时产生的消息和事件，重连后会一次性送达。所以刚连上时可能先收到一批旧事件，请按 `created_at` 判断时效。
-- **最多投递一次**：内容从队列取出后即删除，没有序号也没有确认机制；如果 SDK 已收到、你的程序还没处理完就崩溃，这些内容就丢了。
-- **同一个 Bot 同一时间只应保持一条推送连接**：新连接会接管旧连接，旧连接随后被关闭。同一个 Bot 部署多个实例时，它们会互相顶掉。
-- **及时消费**：SDK 内部缓冲有限，读得太慢时服务端会判定为慢客户端并断开。耗时的处理请 `tokio::spawn` 出去。
-- **默认只推送 @ 了 Bot 的频道消息**。要收到频道里的全部消息，需要在开发者后台把 Bot 的隐私模式字段 `privacy_mode` 设为 1。注意服务端的语义和字段名相反：1 表示**接收全部消息**，0（缺省）表示只收 @ 消息。私信和群聊不受影响。
-- **表态事件只推给被表态消息的作者**：只有用户给 **Bot 自己发的消息**表态时，Bot 才会收到 `Event::Reaction`。
-- `Event::InteractionCreate` 的 `community_id` 目前为空，服务端没有填；频道 ID 在 `channel_id`，命令数据在 `data.data`。
-- Bot 自己发的消息不会推送给自己。
-- SDK 不认识的事件会以 `Event::Unknown` 原样交给你，不会丢弃。但服务端目前会把它不认识的事件名统一改写成 `Unknown`，所以 `action` 往往拿不到原始事件名，只有 `raw_json` 里的事件数据。
+- **Content produced while you are offline is queued.** The platform keeps one queue per bot (at most 10000 items; older items are dropped). Messages and events created while you are disconnected, or while the program is not running, are delivered all at once after reconnect. Right after connecting you may receive a batch of old events. Use `created_at` to judge whether they are still current.
+- **At most once.** An item is deleted from the queue when it is taken out. There is no sequence number and no acknowledgement. If the SDK has received an item and your program crashes before it finishes handling it, that item is lost.
+- **One bot should keep only one push connection at a time.** A new connection takes over the old one, and the old connection is then closed. Multiple instances of the same bot kick each other off.
+- **Consume promptly.** The SDK's internal buffer is limited. If you read too slowly, the server treats you as a slow client and disconnects. `tokio::spawn` any work that takes time.
+- **By default, only channel messages that mention the bot are pushed.** To receive every message in a channel, set the bot's privacy-mode field `privacy_mode` to 1 in the developer console. The server's meaning is the opposite of the field name: 1 means **receive every message**, and 0 (the default) means mentions only. Direct messages and group chats are unaffected.
+- **Reaction events are pushed only to the author of the message that was reacted to.** The bot receives `Event::Reaction` only when a user reacts to **a message the bot itself sent**.
+- `community_id` on `Event::InteractionCreate` is currently empty; the server does not fill it. The channel ID is `channel_id`, and the command payload is `data.data`.
+- Messages the bot sends itself are not pushed back to it.
+- Events the SDK does not recognize are handed to you as `Event::Unknown` and are not dropped. The server currently rewrites event names it does not recognize to `Unknown`, so `action` often does not contain the original event name. The event data is only in `raw_json`.
 
-## 对真实环境做冒烟测试
+## Smoke test against a real environment
 
 ```sh
-cp smoke.env.example smoke.env   # 填写 Token 和测试用的社区、频道、成员
-scripts/smoke.sh                 # 输出每个接口的 PASS / FAIL / SKIP
+cp smoke.env.example smoke.env   # fill in the token and the community, channel, and member used for the test
+scripts/smoke.sh                 # prints PASS / FAIL / SKIP for each API
 ```
 
-`smoke.env` 已被 `.gitignore` 忽略。会留下痕迹的步骤（建链接频道、覆盖安装命令）默认不执行。
+`smoke.env` is ignored by `.gitignore`. Steps that leave a trace (creating a link channel, replacing installed commands) are skipped by default.
 
-## 不包含的内容
+## What is not included
 
-- **内部接口**：内部接口使用全局共享的内部密钥，无法按调用方隔离权限，不能对外提供。
-- **HTTP 拉消息**（`GET /v1/messages`）：与推送连接互斥，统一使用推送连接接收消息。
-- **开发者后台和 OAuth 接口**：不属于 Bot 场景。
-- **封禁成员、取消消息卡槽**：这两个接口目前在服务端每次调用都会失败，首版不提供，服务端修好后再加，届时不算破坏性升级。
+- **Internal APIs.** They use a shared internal secret and cannot isolate permissions per caller, so they are not exposed.
+- **HTTP message pull** (`GET /v1/messages`). It is mutually exclusive with the push connection. Use the push connection to receive messages.
+- **Developer console and OAuth APIs.** They are outside the bot use case.
+- **Banning a member and clearing message slots.** Both APIs currently fail on every call on the server. The first release does not include them. They will be added after the server is fixed, and that will not be a breaking change.
 
-## 服务端已知问题
+## Known server behavior
 
-以下是平台当前的行为，SDK 已在客户端兜底，服务端修复后行为不变：
+These are current platform behaviors. The SDK already handles them on the client, and the behavior stays the same after the server is fixed:
 
-| 服务端行为 | SDK 的处理 |
+| Server behavior | What the SDK does |
 |---|---|
-| 限流时返回 429 纯文本，没有标准信封 | 识别为 `RateLimited` |
-| 应用被禁用时返回 403 + 「不存在」业务码 | 识别为 `AppDisabled` |
-| 发送消息偶尔报成功、但消息 ID 为 0 | 视为 `NotDelivered` 错误 |
-| 命令超过 25 个时返回笼统的失败 | 发送前本地校验 |
-| 主服务不认识的业务码（如「内容过长」）被统一压成 1009 | 进 `Unhandled`；正文长度在本地校验 |
-| 社区不存在时各接口表现不一：频道列表返回空、成员数返回 0、社区信息返回 0、社区主返回 1004 | 按实际表现处理，见各方法文档；含义不明确的业务码不命名，进 `Unhandled` |
-| 用户不存在时返回 1009，与主服务超时共用 | 进 `Unhandled` |
+| Rate limiting returns 429 as plain text, with no standard envelope | Recognized as `RateLimited` |
+| A disabled app returns 403 plus a "not found" service code | Recognized as `AppDisabled` |
+| Sending a message sometimes reports success with message ID 0 | Treated as a `NotDelivered` error |
+| More than 25 commands returns a generic failure | Validated locally before the request is sent |
+| Service codes the main service does not recognize (such as "content too long") are collapsed into 1009 | They land in `Unhandled`; body length is validated locally |
+| A missing community looks different on each API: the channel list is empty, the member count is 0, community info returns 0, and the owner returns 1004 | Handled as each method actually behaves; see the method docs. Ambiguous service codes are not named and land in `Unhandled` |
+| A missing user returns 1009, the same code used for a main-service timeout | Lands in `Unhandled` |
 
-## 许可证
+## License
 
-待公司审批。审批通过前只在公司内部以 git 依赖使用，不发布到 crates.io。
+No open-source license has been approved yet. This repository does not include a `LICENSE` file, and `Cargo.toml` sets `publish = false`.
+
+Until the company approves a license:
+
+- Use the crate only inside the company.
+- Depend on it by git from the company GitLab, and pin a release tag.
+- Do not publish it to crates.io.
+- Do not copy or redistribute it outside the company.
+
+After approval, this section, `Cargo.toml`, and a `LICENSE` file will name the license. Naming the license does not change the API.
