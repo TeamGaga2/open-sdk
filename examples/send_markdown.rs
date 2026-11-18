@@ -1,4 +1,4 @@
-//! 发送一条 Markdown 消息。
+//! Send a Markdown message.
 //!
 //! ```sh
 //! TGG_BOT_TOKEN=xxx cargo run --example send_markdown -- <channel_id>
@@ -14,18 +14,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .parse()?;
 
     let client = Client::from_env()?;
-    // 方言对齐 Discord：加粗只认 **文字**，__文字__ 是下划线；单个换行即换行
+    // The dialect matches Discord: bold is only **text**, __text__ is underline,
+    // and a single newline is a line break.
     let content = "\
-## 本周活动
-**报名截止**：周五 20:00
-- 签到领积分
-- 邀请好友额外 +50
-> 详情见 <#123456>";
+## This week's event
+**Signup deadline**: Friday 20:00
+- Check in for points
+- Invite a friend for an extra +50
+> Details: <#123456>";
 
     let sent = client
         .send_markdown_message()
         .channel_id(channel_id)
-        .title("活动通知")
+        .title("Event notice")
         .content(content)
         .send()
         .await?;

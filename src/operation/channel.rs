@@ -1,4 +1,4 @@
-//! 频道：频道列表、创建与修改链接频道。
+//! Channels: the channel list, and creating or updating a link channel.
 
 use serde::Deserialize;
 
@@ -10,9 +10,9 @@ use crate::model::Channel;
 use crate::Client;
 
 impl Client {
-    /// 查询社区的频道列表。`GET /bot/v1/communities/{community_id}/channels`
+    /// List a community's channels. `GET /bot/v1/communities/{community_id}/channels`
     ///
-    /// 社区不存在时返回空列表，而不是错误。
+    /// A community that does not exist returns an empty list, not an error.
     pub fn list_channels(&self) -> ListChannels {
         ListChannels {
             client: self.clone(),
@@ -20,9 +20,9 @@ impl Client {
         }
     }
 
-    /// 创建链接频道。`POST /bot/v1/communities/{community_id}/channels`
+    /// Create a link channel. `POST /bot/v1/communities/{community_id}/channels`
     ///
-    /// 只能创建链接频道；Bot 需要「管理频道」权限。
+    /// Only link channels can be created. The bot needs the Manage Channels permission.
     pub fn create_link_channel(&self) -> CreateLinkChannel {
         CreateLinkChannel {
             client: self.clone(),
@@ -33,9 +33,9 @@ impl Client {
         }
     }
 
-    /// 修改链接频道的跳转链接。`PATCH /bot/v1/communities/{community_id}/channels/{channel_id}`
+    /// Update the destination link of a link channel. `PATCH /bot/v1/communities/{community_id}/channels/{channel_id}`
     ///
-    /// 只能修改链接频道的链接；Bot 需要「管理频道」权限。
+    /// Only the link of a link channel can be changed. The bot needs the Manage Channels permission.
     pub fn update_link_channel(&self) -> UpdateLinkChannel {
         UpdateLinkChannel {
             client: self.clone(),
@@ -46,9 +46,9 @@ impl Client {
     }
 }
 
-/// 链接频道名称的长度范围（字符数，去掉首尾空白后）。
+/// Allowed length of a link-channel name, in characters, after trimming.
 const CHANNEL_NAME_CHARS: std::ops::RangeInclusive<usize> = 1..=100;
-/// 链接的长度范围（字符数，去掉首尾空白后）。
+/// Allowed length of a link, in characters, after trimming.
 const CHANNEL_LINK_CHARS: std::ops::RangeInclusive<usize> = 1..=1024;
 
 fn check_link(link: &str) -> Result<String, crate::BuildError> {
@@ -64,7 +64,7 @@ fn check_link(link: &str) -> Result<String, crate::BuildError> {
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::list_channels`] 的请求构造器。
+/// Request builder for [`Client::list_channels`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct ListChannels {
@@ -73,18 +73,18 @@ pub struct ListChannels {
 }
 
 service_error! {
-    /// [`Client::list_channels`] 的错误。
+    /// Errors for [`Client::list_channels`].
     ListChannelsError {}
 }
 
 impl ListChannels {
-    /// 社区，必填。
+    /// The community. Required.
     pub fn community_id(mut self, community_id: impl Into<CommunityId>) -> Self {
         self.community_id = Some(community_id.into());
         self
     }
 
-    /// 发送请求。
+    /// Send the request.
     pub async fn send(self) -> Result<Vec<Channel>, SdkError<ListChannelsError>> {
         let community_id = required(self.community_id, "community_id")?;
         let data = self
@@ -99,7 +99,7 @@ impl ListChannels {
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::create_link_channel`] 的请求构造器。
+/// Request builder for [`Client::create_link_channel`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct CreateLinkChannel {
@@ -111,47 +111,47 @@ pub struct CreateLinkChannel {
 }
 
 service_error! {
-    /// [`Client::create_link_channel`] 的错误。
+    /// Errors for [`Client::create_link_channel`].
     CreateLinkChannelError {
-        /// Bot 没有管理频道权限，或不在该社区。
+        /// The bot lacks the Manage Channels permission, or is not in the community.
         PermissionDenied = 1200 => "the bot lacks the manage-channels permission or is not in the community",
     }
 }
 
-/// 新建的频道。
+/// A newly created channel.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[non_exhaustive]
 pub struct CreatedChannel {
-    /// 新频道的 ID。
+    /// ID of the new channel.
     pub channel_id: ChannelId,
 }
 
 impl CreateLinkChannel {
-    /// 社区，必填。
+    /// The community. Required.
     pub fn community_id(mut self, community_id: impl Into<CommunityId>) -> Self {
         self.community_id = Some(community_id.into());
         self
     }
 
-    /// 频道名称，必填，1–100 个字符。
+    /// Channel name. Required, 1-100 characters.
     pub fn name(mut self, name: impl Into<String>) -> Self {
         self.name = Some(name.into());
         self
     }
 
-    /// 跳转链接，必填，1–1024 个字符，只允许 `https://` 或 `teamgaga://`。
+    /// Destination link. Required, 1-1024 characters. Only `https://` or `teamgaga://` is allowed.
     pub fn link(mut self, link: impl Into<String>) -> Self {
         self.link = Some(link.into());
         self
     }
 
-    /// 放在哪个分类下。分类须属于本社区。
+    /// Which category to place it under. The category must belong to this community.
     pub fn parent_id(mut self, parent_id: impl Into<ChannelId>) -> Self {
         self.parent_id = Some(parent_id.into());
         self
     }
 
-    /// 发送请求。
+    /// Send the request.
     pub async fn send(self) -> Result<CreatedChannel, SdkError<CreateLinkChannelError>> {
         let community_id = required(self.community_id, "community_id")?;
         let name = required(self.name, "name")?;
@@ -174,7 +174,7 @@ impl CreateLinkChannel {
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::update_link_channel`] 的请求构造器。
+/// Request builder for [`Client::update_link_channel`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct UpdateLinkChannel {
@@ -185,35 +185,35 @@ pub struct UpdateLinkChannel {
 }
 
 service_error! {
-    /// [`Client::update_link_channel`] 的错误。
+    /// Errors for [`Client::update_link_channel`].
     UpdateLinkChannelError {
-        /// 频道不存在。
+        /// The channel does not exist.
         ChannelNotFound = 1002 => "channel not found",
-        /// Bot 没有「管理频道」权限，或不在该社区。
+        /// The bot lacks the Manage Channels permission, or is not in the community.
         PermissionDenied = 1200 => "the bot lacks the manage-channels permission or is not in the community",
     }
 }
 
 impl UpdateLinkChannel {
-    /// 社区，必填。
+    /// The community. Required.
     pub fn community_id(mut self, community_id: impl Into<CommunityId>) -> Self {
         self.community_id = Some(community_id.into());
         self
     }
 
-    /// 链接频道，必填。
+    /// The link channel. Required.
     pub fn channel_id(mut self, channel_id: impl Into<ChannelId>) -> Self {
         self.channel_id = Some(channel_id.into());
         self
     }
 
-    /// 新的跳转链接，必填，1–1024 个字符，只允许 `https://` 或 `teamgaga://`。
+    /// The new destination link. Required, 1-1024 characters. Only `https://` or `teamgaga://` is allowed.
     pub fn link(mut self, link: impl Into<String>) -> Self {
         self.link = Some(link.into());
         self
     }
 
-    /// 发送请求。
+    /// Send the request.
     pub async fn send(self) -> Result<(), SdkError<UpdateLinkChannelError>> {
         let community_id = required(self.community_id, "community_id")?;
         let channel_id = required(self.channel_id, "channel_id")?;

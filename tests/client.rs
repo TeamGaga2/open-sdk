@@ -1,4 +1,4 @@
-//! 所有接口共有的行为：请求头、公共错误、超时、网络错误。
+//! Behavior shared by every API: request headers, common errors, timeouts, and network errors.
 
 mod common;
 

@@ -1,4 +1,4 @@
-//! 消息：发送、Markdown、批量发送、查询、编辑、撤回、表态、消息卡槽。
+//! Messages: send, Markdown, batch send, get, edit, retract, reactions, and message slots.
 
 use serde::Deserialize;
 
@@ -9,17 +9,17 @@ use crate::id::{ChannelId, MessageId, UserId};
 use crate::model::{Attachment, ChannelMessage, MessageType};
 use crate::Client;
 
-/// 普通消息、编辑消息的正文长度上限（字符数）。
+/// Maximum body length of a normal message or an edit, in characters.
 pub const MAX_CONTENT_CHARS: usize = 5_000;
-/// Markdown 消息源文的长度上限（字符数）。
+/// Maximum length of Markdown source, in characters.
 pub const MAX_MARKDOWN_CHARS: usize = 6_000;
-/// 批量发送一次最多处理的频道数，超出部分直接计入失败。
+/// The most channels one batch send handles. Anything beyond that is counted as a failure immediately.
 pub const MAX_BATCH_CHANNELS: usize = 10;
-/// 一次最多设置的消息卡槽数。
+/// The most message slots that can be set in one call.
 pub const MAX_MESSAGE_SLOTS: usize = 3;
 
 impl Client {
-    /// 发送消息。`POST /bot/v1/messages`
+    /// Send a message. `POST /bot/v1/messages`
     pub fn send_message(&self) -> SendMessage {
         SendMessage {
             client: self.clone(),
@@ -30,10 +30,11 @@ impl Client {
         }
     }
 
-    /// 发送 Markdown 消息。`POST /bot/v1/md_messages`
+    /// Send a Markdown message. `POST /bot/v1/md_messages`
     ///
-    /// 方言对齐 Discord：加粗只认 `**文字**`，`__文字__` 是下划线；单个换行即换行；
-    /// 频道引用写作 `<#频道id>`；暂不支持提及用户与身份组。
+    /// The dialect matches Discord: bold is only `**text**`, and `__text__` is underline. A single
+    /// newline is a line break. A channel reference is written `<#channel_id>`. Mentions of users
+    /// and roles are not supported yet.
     pub fn send_markdown_message(&self) -> SendMarkdownMessage {
         SendMarkdownMessage {
             client: self.clone(),
@@ -45,11 +46,11 @@ impl Client {
         }
     }
 
-    /// 向多个频道发送同一条消息。`POST /bot/v1/messages/batch`
+    /// Send the same message to several channels. `POST /bot/v1/messages/batch`
     ///
-    /// 这个接口不返回业务错误：发送失败的频道放在返回值的
-    /// [`failed_channel_ids`](BatchSendMessageOutput::failed_channel_ids) 里。
-    /// 一次最多处理 [`MAX_BATCH_CHANNELS`] 个频道，超出部分直接计入失败。
+    /// This API does not return a service error. Channels that fail to send are listed in
+    /// [`failed_channel_ids`](BatchSendMessageOutput::failed_channel_ids).
+    /// One call handles at most [`MAX_BATCH_CHANNELS`] channels; the rest are counted as failures immediately.
     pub fn batch_send_message(&self) -> BatchSendMessage {
         BatchSendMessage {
             client: self.clone(),
@@ -58,7 +59,7 @@ impl Client {
         }
     }
 
-    /// 按 ID 查询频道消息。撤回、删除的消息视为不存在。
+    /// Look up a channel message by ID. A retracted or deleted message is treated as missing.
     /// `GET /bot/v1/channels/{channel_id}/messages/{message_id}`
     pub fn get_message(&self) -> GetMessage {
         GetMessage {
@@ -68,7 +69,7 @@ impl Client {
         }
     }
 
-    /// 编辑消息。`PATCH /bot/v1/messages/{message_id}`
+    /// Edit a message. `PATCH /bot/v1/messages/{message_id}`
     pub fn edit_message(&self) -> EditMessage {
         EditMessage {
             client: self.clone(),
@@ -79,7 +80,7 @@ impl Client {
         }
     }
 
-    /// 撤回消息。`DELETE /bot/v1/channels/{channel_id}/messages/{message_id}`
+    /// Retract a message. `DELETE /bot/v1/channels/{channel_id}/messages/{message_id}`
     pub fn retract_message(&self) -> RetractMessage {
         RetractMessage {
             client: self.clone(),
@@ -88,7 +89,7 @@ impl Client {
         }
     }
 
-    /// 给消息添加或取消表态。`PATCH /bot/v1/channels/{channel_id}/messages/{message_id}/reaction`
+    /// Add or remove a reaction on a message. `PATCH /bot/v1/channels/{channel_id}/messages/{message_id}/reaction`
     pub fn set_reaction(&self) -> SetReaction {
         SetReaction {
             client: self.clone(),
@@ -99,15 +100,15 @@ impl Client {
         }
     }
 
-    /// 设置消息卡槽：替某个成员点击卡片消息上的格子。`POST /bot/v1/messages/keys`
+    /// Set message slots: click the cells on a card message on behalf of a member. `POST /bot/v1/messages/keys`
     ///
-    /// 卡槽有两种：计数项 `count_N`（如投票、报名人数）和占位项 `user_N`
-    /// （如席位，只记录一个成员）。设置后所有客户端实时刷新显示。
+    /// There are two kinds of slot: counters `count_N` (a vote or a signup count) and placeholders
+    /// `user_N` (a seat that records one member). After they are set, every client refreshes the display.
     ///
-    /// - 消息上**已有表态时会失败**（[`SetMessageSlotsError::MessageNotFound`]），
-    ///   用户一旦给消息表态，之后再设卡槽也会失败，所以卡片消息不要带预置表态，
-    ///   也不要开放用户表态。
-    /// - 成员已经点过的卡槽会被忽略，重复设置直接返回成功。
+    /// - **It fails when the message already has reactions** ([`SetMessageSlotsError::MessageNotFound`]).
+    ///   Once a user reacts, later slot updates fail too, so a card message should not ship with
+    ///   preset reactions and should not allow user reactions.
+    /// - A slot the member has already clicked is ignored. Setting it again returns success.
     pub fn set_message_slots(&self) -> SetMessageSlots {
         SetMessageSlots {
             client: self.clone(),
@@ -119,7 +120,7 @@ impl Client {
     }
 }
 
-/// 普通消息与批量消息共用的正文部分。
+/// Body fields shared by a normal message and a batch message.
 #[derive(Debug, Clone, Default)]
 struct MessageBody {
     content: Option<String>,
@@ -176,19 +177,19 @@ fn check_length(field: &'static str, text: &str, limit: usize) -> Result<(), cra
 
 macro_rules! message_body_setters {
     () => {
-        /// 正文，必填。普通消息最多 [`MAX_CONTENT_CHARS`] 个字符，富文本、卡片消息为 JSON 字符串。
+        /// Body. Required. A normal message is at most [`MAX_CONTENT_CHARS`] characters. Rich text and card messages are a JSON string.
         pub fn content(mut self, content: impl Into<String>) -> Self {
             self.body.content = Some(content.into());
             self
         }
 
-        /// 追加一个附件。
+        /// Append an attachment.
         pub fn attachment(mut self, attachment: Attachment) -> Self {
             self.body.attachments.push(attachment);
             self
         }
 
-        /// 发成临时消息，只有指定用户能看到。
+        /// Send it as an ephemeral message that only the given users can see.
         pub fn ephemeral_to<I, U>(mut self, user_ids: I) -> Self
         where
             I: IntoIterator<Item = U>,
@@ -198,21 +199,21 @@ macro_rules! message_body_setters {
             self
         }
 
-        /// 是否允许用户给这条消息新增表态。
+        /// Whether users may add new reactions to this message.
         ///
-        /// **不设置时服务端会禁止用户新增表态**，需要用户表态时请显式传 `true`。
+        /// **If unset, the server forbids users from adding reactions.** Pass `true` explicitly when they should be able to.
         pub fn allow_user_reactions(mut self, allow: bool) -> Self {
             self.body.allow_user_reactions = Some(allow);
             self
         }
 
-        /// 发送后由 Bot 追加一个表态。表态失败不影响发送结果。
+        /// Have the bot add a reaction after sending. A failed reaction does not fail the send.
         pub fn reaction(mut self, name: impl Into<String>) -> Self {
             self.body.reactions.push(name.into());
             self
         }
 
-        /// 消息类型，缺省为文本。可指定富文本、签到、活动任务卡片等，见 [`MessageType`]。
+        /// Message type. Defaults to text. Rich text, check-in, and activity-task cards are also available. See [`MessageType`].
         pub fn message_type(mut self, message_type: MessageType) -> Self {
             self.body.message_type = Some(message_type);
             self
@@ -225,17 +226,17 @@ struct MessageIdData {
     message_id: MessageId,
 }
 
-/// 发送成功的消息。
+/// A message that was sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SentMessage {
-    /// 新消息的 ID。
+    /// ID of the new message.
     pub message_id: MessageId,
 }
 
 fn sent_message<E>(data: Option<MessageIdData>, empty: E) -> Result<SentMessage, SdkError<E>> {
     let data = require_data(data)?;
-    // 主服务返回空结果时 tgg-open 仍然报成功、message_id 为 0，此时消息并没有发出
+    // When the main service returns an empty result, tgg-open still reports success with message_id 0, and the message was not sent.
     if data.message_id.get() == 0 {
         return Err(SdkError::Service(empty));
     }
@@ -246,7 +247,7 @@ fn sent_message<E>(data: Option<MessageIdData>, empty: E) -> Result<SentMessage,
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::send_message`] 的请求构造器。
+/// Request builder for [`Client::send_message`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct SendMessage {
@@ -258,15 +259,15 @@ pub struct SendMessage {
 }
 
 service_error! {
-    /// [`Client::send_message`] 的错误。
+    /// Errors for [`Client::send_message`].
     SendMessageError {
-        /// 服务端报告成功，但没有返回消息 ID，消息并未发出。
+        /// The server reported success but returned no message ID, so the message was not sent.
         NotDelivered => "the server reported success but returned no message id",
     }
 }
 
 impl SendMessage {
-    /// 目标频道，必填。
+    /// Destination channel. Required.
     pub fn channel_id(mut self, channel_id: impl Into<ChannelId>) -> Self {
         self.channel_id = Some(channel_id.into());
         self
@@ -274,19 +275,19 @@ impl SendMessage {
 
     message_body_setters!();
 
-    /// 引用一条消息。
+    /// Quote a message.
     pub fn quote(mut self, message_id: impl Into<MessageId>) -> Self {
         self.quote_id = Some(message_id.into());
         self
     }
 
-    /// 客户端自定义的 nonce。
+    /// A client-defined nonce.
     pub fn nonce(mut self, nonce: i64) -> Self {
         self.nonce = Some(nonce);
         self
     }
 
-    /// 发送请求。
+    /// Send the request.
     pub async fn send(self) -> Result<SentMessage, SdkError<SendMessageError>> {
         let channel_id = required(self.channel_id, "channel_id")?;
         let mut body = self.body.to_json()?;
@@ -307,7 +308,7 @@ impl SendMessage {
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::send_markdown_message`] 的请求构造器。
+/// Request builder for [`Client::send_markdown_message`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct SendMarkdownMessage {
@@ -320,33 +321,33 @@ pub struct SendMarkdownMessage {
 }
 
 service_error! {
-    /// [`Client::send_markdown_message`] 的错误。
+    /// Errors for [`Client::send_markdown_message`].
     SendMarkdownMessageError {
-        /// 服务端报告成功，但没有返回消息 ID，消息并未发出。
+        /// The server reported success but returned no message ID, so the message was not sent.
         NotDelivered => "the server reported success but returned no message id",
     }
 }
 
 impl SendMarkdownMessage {
-    /// 目标频道，必填。
+    /// Destination channel. Required.
     pub fn channel_id(mut self, channel_id: impl Into<ChannelId>) -> Self {
         self.channel_id = Some(channel_id.into());
         self
     }
 
-    /// Markdown 源文，必填，最多 [`MAX_MARKDOWN_CHARS`] 个字符。
+    /// Markdown source. Required, at most [`MAX_MARKDOWN_CHARS`] characters.
     pub fn content(mut self, content: impl Into<String>) -> Self {
         self.content = Some(content.into());
         self
     }
 
-    /// 标题。
+    /// Title.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = Some(title.into());
         self
     }
 
-    /// 发成临时消息，只有指定用户能看到。
+    /// Send it as an ephemeral message that only the given users can see.
     pub fn ephemeral_to<I, U>(mut self, user_ids: I) -> Self
     where
         I: IntoIterator<Item = U>,
@@ -356,13 +357,13 @@ impl SendMarkdownMessage {
         self
     }
 
-    /// 引用一条消息。
+    /// Quote a message.
     pub fn quote(mut self, message_id: impl Into<MessageId>) -> Self {
         self.quote_id = Some(message_id.into());
         self
     }
 
-    /// 发送请求。
+    /// Send the request.
     pub async fn send(self) -> Result<SentMessage, SdkError<SendMarkdownMessageError>> {
         let channel_id = required(self.channel_id, "channel_id")?;
         let content = required(self.content, "content")?;
@@ -394,7 +395,7 @@ impl SendMarkdownMessage {
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::batch_send_message`] 的请求构造器。
+/// Request builder for [`Client::batch_send_message`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct BatchSendMessage {
@@ -404,26 +405,26 @@ pub struct BatchSendMessage {
 }
 
 service_error! {
-    /// [`Client::batch_send_message`] 的错误。逐个频道的失败不在这里，见返回值。
+    /// Errors for [`Client::batch_send_message`]. Per-channel failures are not here; see the return value.
     BatchSendMessageError {}
 }
 
-/// 批量发送的结果。
+/// Result of a batch send.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BatchSendMessageOutput {
-    /// 发送失败的频道。为空表示全部成功。服务端不返回逐个频道的失败原因。
+    /// Channels that failed to send. Empty means every channel succeeded. The server does not return a per-channel reason.
     pub failed_channel_ids: Vec<ChannelId>,
 }
 
 impl BatchSendMessage {
-    /// 追加一个目标频道。
+    /// Append one destination channel.
     pub fn channel_id(mut self, channel_id: impl Into<ChannelId>) -> Self {
         self.channel_ids.push(channel_id.into());
         self
     }
 
-    /// 追加多个目标频道。
+    /// Append several destination channels.
     pub fn channel_ids<I, C>(mut self, channel_ids: I) -> Self
     where
         I: IntoIterator<Item = C>,
@@ -436,7 +437,7 @@ impl BatchSendMessage {
 
     message_body_setters!();
 
-    /// 发送请求。
+    /// Send the request.
     pub async fn send(self) -> Result<BatchSendMessageOutput, SdkError<BatchSendMessageError>> {
         if self.channel_ids.is_empty() {
             return Err(crate::BuildError::MissingField("channel_ids").into());
@@ -456,7 +457,7 @@ impl BatchSendMessage {
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::get_message`] 的请求构造器。
+/// Request builder for [`Client::get_message`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct GetMessage {
@@ -466,35 +467,35 @@ pub struct GetMessage {
 }
 
 service_error! {
-    /// [`Client::get_message`] 的错误。
+    /// Errors for [`Client::get_message`].
     GetMessageError {
-        /// 频道或消息不存在，或消息已撤回、已删除。
+        /// The channel or message does not exist, or the message was retracted or deleted.
         NotFound = 1002 => "channel or message not found",
-        /// Bot 没有查看该频道的权限。
+        /// The bot is not allowed to view this channel.
         PermissionDenied = 1200 => "the bot is not allowed to view this channel",
-        /// Bot 已被封禁。
+        /// The bot has been banned.
         BotBanned = 1212 => "the bot has been banned",
-        /// 频道类型未知。
+        /// Unknown channel type.
         UnknownChannelType = 2402 => "unknown channel type",
-        /// 私聊对象已注销。
+        /// The other user in this direct message has deleted their account.
         UserLogoff = 1119 => "the other user in this direct message has deleted their account",
     }
 }
 
 impl GetMessage {
-    /// 所在频道，必填。
+    /// The channel it is in. Required.
     pub fn channel_id(mut self, channel_id: impl Into<ChannelId>) -> Self {
         self.channel_id = Some(channel_id.into());
         self
     }
 
-    /// 消息 ID，必填。
+    /// Message ID. Required.
     pub fn message_id(mut self, message_id: impl Into<MessageId>) -> Self {
         self.message_id = Some(message_id.into());
         self
     }
 
-    /// 发送请求。
+    /// Send the request.
     pub async fn send(self) -> Result<ChannelMessage, SdkError<GetMessageError>> {
         let channel_id = required(self.channel_id, "channel_id")?;
         let message_id = required(self.message_id, "message_id")?;
@@ -510,7 +511,7 @@ impl GetMessage {
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::edit_message`] 的请求构造器。
+/// Request builder for [`Client::edit_message`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct EditMessage {
@@ -522,30 +523,30 @@ pub struct EditMessage {
 }
 
 service_error! {
-    /// [`Client::edit_message`] 的错误。
+    /// Errors for [`Client::edit_message`].
     EditMessageError {}
 }
 
 impl EditMessage {
-    /// 所在频道，必填。
+    /// The channel it is in. Required.
     pub fn channel_id(mut self, channel_id: impl Into<ChannelId>) -> Self {
         self.channel_id = Some(channel_id.into());
         self
     }
 
-    /// 消息 ID，必填。
+    /// Message ID. Required.
     pub fn message_id(mut self, message_id: impl Into<MessageId>) -> Self {
         self.message_id = Some(message_id.into());
         self
     }
 
-    /// 新正文，必填，最多 [`MAX_CONTENT_CHARS`] 个字符。
+    /// The new body. Required, at most [`MAX_CONTENT_CHARS`] characters.
     pub fn content(mut self, content: impl Into<String>) -> Self {
         self.content = Some(content.into());
         self
     }
 
-    /// 追加一个附件。设置后会替换原消息的附件。
+    /// Append an attachment. Once set, this replaces the original message's attachments.
     pub fn attachment(mut self, attachment: Attachment) -> Self {
         self.attachments
             .get_or_insert_with(Vec::new)
@@ -553,7 +554,7 @@ impl EditMessage {
         self
     }
 
-    /// 发送请求。
+    /// Send the request.
     pub async fn send(self) -> Result<(), SdkError<EditMessageError>> {
         let channel_id = required(self.channel_id, "channel_id")?;
         let message_id = required(self.message_id, "message_id")?;
@@ -576,7 +577,7 @@ impl EditMessage {
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::retract_message`] 的请求构造器。
+/// Request builder for [`Client::retract_message`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct RetractMessage {
@@ -586,24 +587,24 @@ pub struct RetractMessage {
 }
 
 service_error! {
-    /// [`Client::retract_message`] 的错误。
+    /// Errors for [`Client::retract_message`].
     RetractMessageError {}
 }
 
 impl RetractMessage {
-    /// 所在频道，必填。
+    /// The channel it is in. Required.
     pub fn channel_id(mut self, channel_id: impl Into<ChannelId>) -> Self {
         self.channel_id = Some(channel_id.into());
         self
     }
 
-    /// 消息 ID，必填。
+    /// Message ID. Required.
     pub fn message_id(mut self, message_id: impl Into<MessageId>) -> Self {
         self.message_id = Some(message_id.into());
         self
     }
 
-    /// 发送请求。
+    /// Send the request.
     pub async fn send(self) -> Result<(), SdkError<RetractMessageError>> {
         let channel_id = required(self.channel_id, "channel_id")?;
         let message_id = required(self.message_id, "message_id")?;
@@ -618,7 +619,7 @@ impl RetractMessage {
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::set_reaction`] 的请求构造器。
+/// Request builder for [`Client::set_reaction`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct SetReaction {
@@ -630,36 +631,36 @@ pub struct SetReaction {
 }
 
 service_error! {
-    /// [`Client::set_reaction`] 的错误。
+    /// Errors for [`Client::set_reaction`].
     SetReactionError {}
 }
 
 impl SetReaction {
-    /// 所在频道，必填。
+    /// The channel it is in. Required.
     pub fn channel_id(mut self, channel_id: impl Into<ChannelId>) -> Self {
         self.channel_id = Some(channel_id.into());
         self
     }
 
-    /// 消息 ID，必填。
+    /// Message ID. Required.
     pub fn message_id(mut self, message_id: impl Into<MessageId>) -> Self {
         self.message_id = Some(message_id.into());
         self
     }
 
-    /// 表态名称，必填。
+    /// Reaction name. Required.
     pub fn name(mut self, name: impl Into<String>) -> Self {
         self.name = Some(name.into());
         self
     }
 
-    /// `true` 添加表态（缺省），`false` 取消表态。
+    /// `true` adds the reaction (the default). `false` removes it.
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
     }
 
-    /// 发送请求。
+    /// Send the request.
     pub async fn send(self) -> Result<(), SdkError<SetReactionError>> {
         let channel_id = required(self.channel_id, "channel_id")?;
         let message_id = required(self.message_id, "message_id")?;
@@ -679,7 +680,7 @@ impl SetReaction {
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::set_message_slots`] 的请求构造器。
+/// Request builder for [`Client::set_message_slots`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct SetMessageSlots {
@@ -691,53 +692,53 @@ pub struct SetMessageSlots {
 }
 
 service_error! {
-    /// [`Client::set_message_slots`] 的错误。
+    /// Errors for [`Client::set_message_slots`].
     SetMessageSlotsError {
-        /// 频道不存在。
+        /// The channel does not exist.
         ChannelNotFound = 1002 => "channel not found",
-        /// Bot 没有权限。
+        /// The bot does not have permission.
         PermissionDenied = 1200 => "permission denied",
-        /// 消息不存在、已删除，或消息上已有表态（服务端拒绝给有表态的消息设卡槽）。
+        /// The message does not exist, was deleted, or already has reactions (the server refuses to set slots on a message that has reactions).
         MessageNotFound = 2403 => "message not found, deleted, or already has reactions",
-        /// 点击过于频繁。
+        /// Clicked too often.
         TooFrequent = 1012 => "too many requests for this message",
-        /// 私聊频道：社区禁止私聊。
+        /// Direct-message channel: the community has disabled direct messages.
         DirectMessageDisabled = 2404 => "direct messages are disabled in this community",
-        /// 私聊频道：双方存在拉黑关系。
+        /// Direct-message channel: one side has blocked the other.
         Blocked = 2405 => "one side has blocked the other",
-        /// 私聊频道：没有共同社区。
+        /// Direct-message channel: there is no shared community.
         NoSharedCommunity = 2406 => "no shared community",
     }
 }
 
 impl SetMessageSlots {
-    /// 所在频道，必填。
+    /// The channel it is in. Required.
     pub fn channel_id(mut self, channel_id: impl Into<ChannelId>) -> Self {
         self.channel_id = Some(channel_id.into());
         self
     }
 
-    /// 卡片消息 ID，必填。
+    /// Card message ID. Required.
     pub fn message_id(mut self, message_id: impl Into<MessageId>) -> Self {
         self.message_id = Some(message_id.into());
         self
     }
 
-    /// 替哪个成员点击，必填。
+    /// Which member to click for. Required.
     pub fn member_id(mut self, member_id: impl Into<UserId>) -> Self {
         self.member_id = Some(member_id.into());
         self
     }
 
-    /// 追加一个卡槽，如 `count_1`、`user_2`。一次最多 [`MAX_MESSAGE_SLOTS`] 个。
+    /// Append a slot, such as `count_1` or `user_2`. At most [`MAX_MESSAGE_SLOTS`] per call.
     ///
-    /// 卡槽格式为「字母数字前缀 + 下划线 + 数字」，SDK 在本地校验。
+    /// A slot is an alphanumeric prefix, an underscore, and a number. The SDK checks this locally.
     pub fn slot(mut self, slot: impl Into<String>) -> Self {
         self.slots.push(slot.into());
         self
     }
 
-    /// 发送请求。
+    /// Send the request.
     pub async fn send(self) -> Result<(), SdkError<SetMessageSlotsError>> {
         let channel_id = required(self.channel_id, "channel_id")?;
         let message_id = required(self.message_id, "message_id")?;
@@ -766,7 +767,7 @@ impl SetMessageSlots {
     }
 }
 
-/// 卡槽格式：字母数字前缀 + `_` + 数字。前缀限制为字母数字，避免把特殊字符带进服务端。
+/// Slot format: an alphanumeric prefix, `_`, and a number. The prefix is limited to letters and digits so special characters are not sent to the server.
 fn valid_slot(slot: &str) -> bool {
     let Some((prefix, index)) = slot.split_once('_') else {
         return false;

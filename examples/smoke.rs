@@ -1,8 +1,8 @@
-//! 对真实环境跑一遍全部接口的冒烟测试。参数见 `smoke.env.example`，用 `scripts/smoke.sh` 运行。
+//! Call every API against a real environment. Parameters are in `smoke.env.example`. Run it with `scripts/smoke.sh`.
 //!
-//! 每一步输出 PASS / FAIL / SKIP，最后汇总；有 FAIL 时退出码为 1。
-//! 「打通」类步骤只验证路由、鉴权和解析：成功或返回该接口的业务错误都算通过，
-//! 公共错误（鉴权、限流、网络、解析失败等）算失败。
+//! Each step prints PASS / FAIL / SKIP, then a summary. The exit code is 1 when any step fails.
+//! A "reachable" step only checks routing, auth, and parsing: success or that API's own service
+//! error both pass. Shared errors (auth, rate limit, network, decode failure) fail the step.
 
 use std::fmt::Debug;
 use std::time::Duration;
@@ -21,7 +21,7 @@ struct Report {
 }
 
 impl Report {
-    /// 必须成功。
+    /// Must succeed.
     fn ok<T: Debug, E: Debug>(&mut self, step: &str, result: Result<T, SdkError<E>>) -> Option<T> {
         match result {
             Ok(value) => {
@@ -37,7 +37,7 @@ impl Report {
         }
     }
 
-    /// 成功或该接口自己的业务错误都算打通。
+    /// Success, or this API's own service error, both count as reachable.
     fn reachable<T: Debug, E: Debug>(&mut self, step: &str, result: Result<T, SdkError<E>>) {
         match result {
             Ok(value) => {
@@ -46,7 +46,7 @@ impl Report {
             }
             Err(SdkError::Service(err)) => {
                 self.pass += 1;
-                println!("PASS {step}: 业务错误 {err:?}（接口已打通）");
+                println!("PASS {step}: service error {err:?} (API is reachable)");
             }
             Err(err) => {
                 self.fail += 1;
@@ -79,7 +79,7 @@ fn env_id(name: &str) -> Option<u64> {
     match raw.parse() {
         Ok(id) => Some(id),
         Err(_) => {
-            eprintln!("{name}={raw} 不是数字，按未填写处理");
+            eprintln!("{name}={raw} is not a number; treating it as unset");
             None
         }
     }
@@ -102,16 +102,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ---- Bot ----
     let Some(me) = r.ok("get_me", client.get_me().send().await) else {
-        println!("\nget_me 失败，Token 或服务地址有误，后续步骤不再执行");
+        println!(
+            "\nget_me failed. The token or the service URL is wrong. Later steps will not run."
+        );
         std::process::exit(1);
     };
 
-    // ---- 推送：先连上，后面发的消息和操作产生的事件都能收到 ----
+    // ---- Push: connect first so messages and events from later steps can be received ----
     let push = match client.push().filter(PushFilter::All).connect().await {
         Ok(mut stream) => {
             r.pass += 1;
-            println!("PASS push.connect: 已连接，接下来 {push_wait} 秒内收集事件");
-            println!("     （可以在测试频道里手动发一条消息，验证能收到）");
+            println!(
+                "PASS push.connect: connected, collecting events for the next {push_wait} seconds"
+            );
+            println!(
+                "     (you can send a message by hand in the test channel to confirm it arrives)"
+            );
             Some(tokio::spawn(async move {
                 let mut events = Vec::new();
                 let deadline = tokio::time::sleep(Duration::from_secs(push_wait));
@@ -121,11 +127,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         _ = &mut deadline => break,
                         item = stream.next() => match item {
                             Some(Ok(event)) => {
-                                println!("     push 收到: {}", short(&event));
+                                println!("     push received: {}", short(&event));
                                 events.push(event);
                             }
                             Some(Err(err)) => return Err(format!("{err:?}")),
-                            None => return Err("推送流意外结束".to_string()),
+                            None => return Err("push stream ended unexpectedly".to_string()),
                         },
                     }
                 }
@@ -139,7 +145,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    // ---- 社区 ----
+    // ---- Community ----
     if let Some(c) = community {
         r.ok(
             "get_community",
@@ -196,7 +202,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .map(|members| members.len()),
                 );
             }
-            None => r.skip("list_role_members", "未填 TGG_ROLE_ID"),
+            None => r.skip("list_role_members", "TGG_ROLE_ID is unset"),
         }
     } else {
         for step in [
@@ -208,7 +214,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "list_channels",
             "list_role_members",
         ] {
-            r.skip(step, "未填 TGG_COMMUNITY_ID");
+            r.skip(step, "TGG_COMMUNITY_ID is unset");
         }
     }
 
@@ -221,14 +227,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         client.get_invite_code_status().code(code).send().await,
     );
 
-    // ---- 消息 ----
+    // ---- Messages ----
     if let Some(ch) = channel {
         let sent = r.ok(
             "send_message",
             client
                 .send_message()
                 .channel_id(ch)
-                .content("SDK 冒烟测试：文本消息（稍后撤回）")
+                .content("SDK smoke test: text message (retracted shortly)")
                 .allow_user_reactions(true)
                 .send()
                 .await,
@@ -250,12 +256,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .edit_message()
                     .channel_id(ch)
                     .message_id(m)
-                    .content("SDK 冒烟测试：文本消息（已编辑，稍后撤回）")
+                    .content("SDK smoke test: text message (edited, retracted shortly)")
                     .send()
                     .await,
             );
-            // 卡槽按「消息 + 成员」记录，不限消息类型；没给卡片消息时用这条文本消息。
-            // 服务端拒绝已有表态的消息，所以要在 set_reaction 之前
+            // Slots are recorded per message and member, for any message type. This text message
+            // is used when no card message was given. The server rejects a message that already
+            // has reactions, so this runs before set_reaction.
             match (card_message.unwrap_or(m), user) {
                 (slot_message, Some(u)) => {
                     r.ok(
@@ -270,7 +277,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             .await,
                     );
                 }
-                _ => r.skip("set_message_slots", "未填 TGG_USER_ID"),
+                _ => r.skip("set_message_slots", "TGG_USER_ID is unset"),
             }
             r.ok(
                 "set_reaction",
@@ -299,7 +306,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "set_message_slots",
                 "retract_message",
             ] {
-                r.skip(step, "send_message 失败");
+                r.skip(step, "send_message failed");
             }
         }
 
@@ -308,8 +315,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             client
                 .send_markdown_message()
                 .channel_id(ch)
-                .title("SDK 冒烟测试")
-                .content("**Markdown** 消息（稍后撤回）")
+                .title("SDK smoke test")
+                .content("**Markdown** message (retracted shortly)")
                 .send()
                 .await,
         );
@@ -330,7 +337,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             client
                 .batch_send_message()
                 .channel_id(ch)
-                .content("SDK 冒烟测试：批量发送（此接口不返回消息 ID，需手动删除）")
+                .content("SDK smoke test: batch send (this API returns no message ID; delete it by hand)")
                 .send()
                 .await,
         ) {
@@ -338,7 +345,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 r.pass -= 1;
                 r.fail += 1;
                 println!(
-                    "FAIL batch_send_message: 频道发送失败 {:?}",
+                    "FAIL batch_send_message: channel send failed {:?}",
                     out.failed_channel_ids
                 );
             }
@@ -355,11 +362,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "batch_send_message",
             "set_message_slots",
         ] {
-            r.skip(step, "未填 TGG_CHANNEL_ID");
+            r.skip(step, "TGG_CHANNEL_ID is unset");
         }
     }
 
-    // ---- 用户与成员管理 ----
+    // ---- Users and member management ----
     match (community, user) {
         (Some(c), Some(u)) => {
             r.ok(
@@ -384,7 +391,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .send()
                     .await,
             );
-            // 测试成员没被封禁时返回业务错误，也算打通
+            // A service error when the test member is not banned still counts as reachable.
             r.reachable(
                 "unban_member",
                 client
@@ -417,7 +424,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             .await,
                     );
                 }
-                None => r.skip("update_member_roles", "未填 TGG_ROLE_ID"),
+                None => r.skip("update_member_roles", "TGG_ROLE_ID is unset"),
             }
             r.ok(
                 "set_user_card",
@@ -425,7 +432,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .set_user_card()
                     .user_id(u)
                     .community_id(c)
-                    .card(UserCard::new("SDK 冒烟测试").lower("稍后删除"))
+                    .card(UserCard::new("SDK smoke test").lower("deleted shortly"))
                     .send()
                     .await,
             );
@@ -449,12 +456,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "set_user_card",
                 "delete_user_card",
             ] {
-                r.skip(step, "未填 TGG_COMMUNITY_ID 或 TGG_USER_ID");
+                r.skip(step, "TGG_COMMUNITY_ID or TGG_USER_ID is unset");
             }
         }
     }
 
-    // ---- 链接频道（会留下痕迹） ----
+    // ---- Link channel (leaves a trace) ----
     match community {
         Some(c) if env_flag("TGG_SMOKE_CREATE_CHANNEL") => {
             let created = r.ok(
@@ -479,18 +486,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .await,
                 );
                 println!(
-                    "     请手动删除链接频道 sdk-smoke（{}）",
+                    "     delete the link channel sdk-smoke ({}) by hand",
                     created.channel_id
                 );
             }
         }
         _ => {
-            r.skip("create_link_channel", "TGG_SMOKE_CREATE_CHANNEL 未设为 1");
-            r.skip("update_link_channel", "TGG_SMOKE_CREATE_CHANNEL 未设为 1");
+            r.skip("create_link_channel", "TGG_SMOKE_CREATE_CHANNEL is not 1");
+            r.skip("update_link_channel", "TGG_SMOKE_CREATE_CHANNEL is not 1");
         }
     }
 
-    // ---- 斜杠命令 ----
+    // ---- Slash commands ----
     if env_flag("TGG_SMOKE_COMMANDS") {
         r.ok(
             "install_commands",
@@ -499,7 +506,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .bot_id(me.bot_id)
                 .command(
                     Command::new("sdk_smoke", CommandType::ApplicationCommand)
-                        .description("SDK 冒烟测试"),
+                        .description("SDK smoke test"),
                 )
                 .send()
                 .await,
@@ -507,16 +514,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         r.skip(
             "install_commands",
-            "TGG_SMOKE_COMMANDS 未设为 1（覆盖式，会清掉现有命令）",
+            "TGG_SMOKE_COMMANDS is not 1 (full replace; it wipes existing commands)",
         );
     }
-    // 不存在的命令 ID 返回「命令不存在」也算打通，不会改动任何命令
+    // A missing command ID that returns "command not found" still counts as reachable and changes nothing.
     let command_id = CommandId::new(env_id("TGG_COMMAND_ID").unwrap_or(1));
     let has_real_command = env_id("TGG_COMMAND_ID").is_some();
     if has_real_command {
         r.skip(
             "update_command / delete_command",
-            "填了真实 TGG_COMMAND_ID，为避免误删不执行",
+            "a real TGG_COMMAND_ID is set; skipped so it is not deleted by mistake",
         );
     } else {
         r.reachable(
@@ -542,9 +549,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
-    // ---- 推送结果 ----
+    // ---- Push result ----
     if let Some(task) = push {
-        println!("\n等待推送收集结束（最多 {push_wait} 秒）…");
+        println!("\nwaiting for push collection to finish (up to {push_wait} seconds)...");
         match task.await? {
             Ok(events) => {
                 r.pass += 1;
@@ -553,11 +560,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .filter(|e| matches!(e, Event::Message(_)))
                     .count();
                 println!(
-                    "PASS push.stream: 期间连接正常，收到 {} 个事件（其中消息 {messages} 条）",
+                    "PASS push.stream: the connection stayed up and received {} events ({messages} messages)",
                     events.len()
                 );
                 if events.is_empty() {
-                    println!("     没收到任何事件：如果你在频道里发过消息，请检查推送是否开启、Bot 是否在该频道");
+                    println!("     no events arrived. If you posted in the channel, check that push is enabled and the bot is in that channel");
                 }
             }
             Err(err) => {
@@ -567,7 +574,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    println!("\n汇总：PASS {}  FAIL {}  SKIP {}", r.pass, r.fail, r.skip);
+    println!(
+        "\nsummary: PASS {}  FAIL {}  SKIP {}",
+        r.pass, r.fail, r.skip
+    );
     if r.fail > 0 {
         std::process::exit(1);
     }

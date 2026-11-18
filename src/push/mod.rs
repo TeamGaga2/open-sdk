@@ -1,6 +1,6 @@
-//! 推送连接：平台通过长连接主动把消息和事件推给 Bot。
+//! Push connection: the platform pushes messages and events to the bot over a long-lived connection.
 //!
-//! SDK 负责握手、回应心跳、断线自动重连，开发者只需依次读取 [`Event`]：
+//! The SDK handles the handshake, heartbeat replies, and automatic reconnects. You only read [`Event`]s in order:
 //!
 //! ```no_run
 //! # async fn run(client: teamgaga_bot::Client) -> Result<(), Box<dyn std::error::Error>> {
@@ -19,14 +19,18 @@
 //! # Ok(()) }
 //! ```
 //!
-//! 需要知道的限制：
+//! Limits to know about:
 //!
-//! - **离线期间的内容会排队**：平台给每个 Bot 留一个最多 10000 条的队列，断线期间产生的内容
-//!   重连后一次性送达，刚连上时可能先收到一批旧事件。
-//! - **最多投递一次**：内容取出后即从队列删除，没有序号和确认机制，程序处理前崩溃即丢失。
-//! - **同一个 Bot 同一时间只应保持一条推送连接**：新连接会接管旧连接，旧连接随后被服务端关闭。
-//!   同一个 Bot 跑多个实例时，它们会互相顶掉。
-//! - **及时消费**：SDK 内部缓冲有限，读得太慢时服务端会判定为慢客户端并断开。
+//! - **Content produced while you are offline is queued.** The platform keeps a queue of at most 10000
+//!   items per bot. Content created while you are disconnected is delivered all at once after
+//!   reconnect, so right after connecting you may receive a batch of old events.
+//! - **At most once.** An item is deleted from the queue when it is taken out. There is no sequence
+//!   number and no acknowledgement, so it is lost if the program crashes before it is handled.
+//! - **One bot should keep only one push connection at a time.** A new connection takes over the old
+//!   one, and the server then closes the old connection. Multiple instances of the same bot kick
+//!   each other off.
+//! - **Consume promptly.** The SDK's internal buffer is limited. If you read too slowly, the server
+//!   treats you as a slow client and disconnects.
 
 mod event;
 
@@ -49,20 +53,20 @@ use crate::client::SDK_USER_AGENT;
 use crate::error::{truncate_body, BoxError};
 use crate::Client;
 
-/// 多久收不到任何数据就判定连接已断（服务端每 30 秒发一次心跳）。
+/// How long with no data before the connection is treated as dead (the server sends a heartbeat every 30 seconds).
 pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(90);
-/// 重连间隔的上限。
+/// Upper bound on the reconnect delay.
 pub const MAX_RECONNECT_DELAY: Duration = Duration::from_secs(60);
-/// 单次拉取条数的上限。
+/// Upper bound on the number of items fetched in one pull.
 pub const MAX_BATCH_LIMIT: u32 = 500;
 
-/// 内部缓冲的条数。
+/// Size of the internal buffer, in items.
 const BUFFER: usize = 256;
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 impl Client {
-    /// 创建推送连接的构造器。
+    /// Create a builder for a push connection.
     pub fn push(&self) -> PushBuilder {
         PushBuilder {
             client: self.clone(),
@@ -73,20 +77,20 @@ impl Client {
     }
 }
 
-/// 接收哪些内容。
+/// Which content to receive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum PushFilter {
-    /// 消息和事件（缺省）。
+    /// Messages and events (the default).
     #[default]
     All,
-    /// 只接收消息。
+    /// Messages only.
     Messages,
-    /// 只接收事件。
+    /// Events only.
     Events,
 }
 
-/// 推送连接的构造器，见 [`Client::push`]。
+/// Builder for a push connection. See [`Client::push`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.connect().await` to open the connection"]
 pub struct PushBuilder {
@@ -97,28 +101,29 @@ pub struct PushBuilder {
 }
 
 impl PushBuilder {
-    /// 接收哪些内容，缺省为全部。
+    /// Which content to receive. Defaults to everything.
     pub fn filter(mut self, filter: PushFilter) -> Self {
         self.filter = filter;
         self
     }
 
-    /// 服务端单次拉取的条数，取值 1–[`MAX_BATCH_LIMIT`]，缺省由服务端决定。
+    /// How many items the server pulls at once, from 1 to [`MAX_BATCH_LIMIT`]. The server decides if unset.
     pub fn batch_limit(mut self, limit: u32) -> Self {
         self.batch_limit = Some(limit.clamp(1, MAX_BATCH_LIMIT));
         self
     }
 
-    /// 多久收不到任何数据就判定连接已断并重连，缺省为 [`DEFAULT_IDLE_TIMEOUT`]。
+    /// How long with no data before the connection is treated as dead and reconnected. Defaults to [`DEFAULT_IDLE_TIMEOUT`].
     pub fn idle_timeout(mut self, timeout: Duration) -> Self {
         self.idle_timeout = timeout;
         self
     }
 
-    /// 建立连接。
+    /// Open the connection.
     ///
-    /// 首次连接失败直接返回错误；连上之后的断线由 SDK 自动重连，
-    /// 只有遇到无法恢复的情况（Token 无效、应用停用、平台未开启推送）才会在流里给出错误并结束。
+    /// A failure on the first connect is returned directly. Later disconnects are reconnected
+    /// automatically. Only an unrecoverable case (invalid token, disabled app, or push not enabled
+    /// on the platform) yields an error on the stream and then ends it.
     pub async fn connect(self) -> Result<PushStream, PushError> {
         let target = Target::new(&self)?;
         let socket = target.connect().await?;
@@ -128,17 +133,17 @@ impl PushBuilder {
     }
 }
 
-/// 推送内容的流。丢弃它即关闭连接。
+/// A stream of pushed content. Dropping it closes the connection.
 ///
-/// 实现了 [`Stream`]，也可以直接调用 [`PushStream::next`]。
-/// 流里出现 `Err` 表示遇到了无法恢复的错误，之后流结束。
+/// It implements [`Stream`]. You can also call [`PushStream::next`] directly.
+/// An `Err` on the stream means an unrecoverable error; the stream ends after that.
 #[derive(Debug)]
 pub struct PushStream {
     rx: mpsc::Receiver<Result<Event, PushError>>,
 }
 
 impl PushStream {
-    /// 读取下一项。连接彻底结束后返回 `None`。
+    /// Read the next item. Returns `None` once the connection has fully ended.
     pub async fn next(&mut self) -> Option<Result<Event, PushError>> {
         self.rx.recv().await
     }
@@ -152,49 +157,49 @@ impl Stream for PushStream {
     }
 }
 
-/// 推送连接的错误。
+/// An error from the push connection.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum PushError {
-    /// Bot Token 无效。不会重连。
+    /// The Bot Token is invalid. The SDK does not reconnect.
     #[error("bot token was rejected")]
     Unauthorized,
-    /// 应用已被停用。不会重连。
+    /// The app has been disabled. The SDK does not reconnect.
     #[error("the app behind this bot is disabled")]
     AppDisabled,
-    /// 当前环境没有开启推送。不会重连。
+    /// Push is not enabled in this environment. The SDK does not reconnect.
     #[error("push is not enabled on this server")]
     PushDisabled,
-    /// 服务端连接数已满。会等待后重连。
+    /// The server connection limit is full. The SDK waits and then reconnects.
     #[error("the server has reached its connection limit")]
     ConnectionLimit,
-    /// 被限流。会等待后重连。
+    /// Rate limited. The SDK waits and then reconnects.
     #[error("rate limited")]
     RateLimited,
-    /// 握手被拒绝。4xx（408、429 除外）不会重连，其余会重连。
+    /// The handshake was rejected. 4xx (except 408 and 429) does not reconnect; everything else does.
     #[error("handshake rejected with http status {status}")]
     Handshake {
-        /// HTTP 状态码。
+        /// The HTTP status code.
         status: u16,
-        /// 响应体（截断到 1 KiB）。
+        /// The response body, truncated to 1 KiB.
         body: String,
     },
-    /// 服务地址无法转换成推送地址。
+    /// The service URL could not be turned into a push URL.
     #[error("invalid push url: {0}")]
     InvalidUrl(String),
-    /// 超过空闲时长没有收到任何数据。会重连。
+    /// No data arrived within the idle timeout. The SDK reconnects.
     #[error("no data received within the idle timeout")]
     IdleTimeout,
-    /// 服务端关闭了连接，例如被同一个 Bot 的新连接接管。会重连。
+    /// The server closed the connection, for example because a new connection for the same bot took over. The SDK reconnects.
     #[error("connection closed by server")]
     Closed,
-    /// 网络错误。会重连。
+    /// A network error. The SDK reconnects.
     #[error("network error")]
     Network(#[source] BoxError),
 }
 
 impl PushError {
-    /// 是否无法恢复。无法恢复的错误不会触发重连。
+    /// Whether this error is unrecoverable. Unrecoverable errors do not trigger a reconnect.
     pub fn is_fatal(&self) -> bool {
         match self {
             Self::Unauthorized | Self::AppDisabled | Self::PushDisabled | Self::InvalidUrl(_) => {
@@ -208,13 +213,13 @@ impl PushError {
     }
 }
 
-/// 握手阶段的业务码。
+/// Service codes seen during the handshake.
 const CODE_NOT_FOUND: i32 = 1002;
 const CODE_TOKEN_ERROR: i32 = 1103;
 const CODE_APP_DISABLED: i32 = 4003;
 const CODE_WS_LIMIT: i32 = 4301;
 
-/// 连接目标：地址、鉴权与超时。
+/// Connection target: URL, authorization, and timeouts.
 struct Target {
     url: String,
     authorization: String,
@@ -249,7 +254,7 @@ impl Target {
         Ok(Self {
             url,
             authorization: config.token.authorization(),
-            // 握手比普通请求多一次 TLS 与升级往返，留足余量
+            // The handshake adds one more TLS and upgrade round trip than a normal request, so leave extra room.
             connect_timeout: config.connect_timeout + config.timeout,
             idle_timeout: builder.idle_timeout,
         })
@@ -287,7 +292,7 @@ impl Target {
     }
 }
 
-/// 握手失败时，平台以 HTTP 状态码或「HTTP 200 + 业务信封」告知原因。
+/// On a failed handshake, the platform reports the reason as an HTTP status or as HTTP 200 plus a service envelope.
 fn handshake_error(status: u16, body: &[u8]) -> PushError {
     match status {
         401 => return PushError::Unauthorized,
@@ -311,7 +316,7 @@ fn handshake_error(status: u16, body: &[u8]) -> PushError {
     }
 }
 
-/// 第 `attempt` 次重连前的等待时长：1s、2s、4s… 封顶 60s，叠加最多 25% 的抖动。
+/// Delay before reconnect attempt `attempt`: 1s, 2s, 4s, and so on, capped at 60s, plus up to 25% jitter.
 fn reconnect_delay(attempt: u32) -> Duration {
     let base =
         Duration::from_secs(1u64 << attempt.saturating_sub(1).min(6)).min(MAX_RECONNECT_DELAY);
@@ -323,7 +328,7 @@ fn reconnect_delay(attempt: u32) -> Duration {
     (base + jitter).min(MAX_RECONNECT_DELAY)
 }
 
-/// 后台任务：转发推送内容，断线后重连。消费者丢弃流时退出。
+/// Background task: forward pushed content and reconnect after a disconnect. Exits when the consumer drops the stream.
 async fn run(target: Target, mut socket: Socket, tx: mpsc::Sender<Result<Event, PushError>>) {
     loop {
         let Some(mut cause) = pump(&target, &mut socket, &tx).await else {
@@ -366,7 +371,7 @@ async fn run(target: Target, mut socket: Socket, tx: mpsc::Sender<Result<Event, 
     }
 }
 
-/// 读取一条连接直到断开。返回断开原因；消费者已经离开时返回 `None`。
+/// Read one connection until it drops. Returns the cause. Returns `None` if the consumer has already left.
 async fn pump(
     target: &Target,
     socket: &mut Socket,
@@ -390,7 +395,7 @@ async fn pump(
             WsMessage::Text(text) => text.as_str().to_owned(),
             WsMessage::Binary(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
             WsMessage::Close(_) => return Some(PushError::Closed),
-            // 心跳：tungstenite 在下一次读取时自动回 Pong
+            // Heartbeat: tungstenite replies with Pong on the next read.
             WsMessage::Ping(_) | WsMessage::Pong(_) | WsMessage::Frame(_) => continue,
         };
         for event in event::parse_frame(&text) {
@@ -399,7 +404,7 @@ async fn pump(
                 return None;
             }
         }
-        // 主动刷出排队中的 Pong，避免长时间只有出站数据时心跳回应被延后
+        // Flush a queued Pong so a heartbeat reply is not delayed while only outbound data is pending.
         let _ = socket.flush().await;
     }
 }

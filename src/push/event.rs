@@ -1,97 +1,103 @@
-//! 推送连接上收到的内容。
+//! Content received on the push connection.
 
 use serde::{Deserialize, Deserializer};
 
 use crate::id::{ChannelId, CommunityId, MessageId, UserId};
 use crate::model::{Attachment, ChannelType};
 
-/// 推送连接产生的一项内容：消息、事件，或连接状态变化。
+/// One item from the push connection: a message, an event, or a connection-state change.
 ///
-/// 枚举是 `#[non_exhaustive]` 的，匹配时请保留通配分支。
+/// The enum is `#[non_exhaustive]`. Keep a wildcard arm when you match.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum Event {
-    /// 用户在频道里发出的一条消息。
+    /// A message a user sent in a channel.
     ///
-    /// 社区频道里默认只推送 @ 了 Bot 的消息；要收全部消息，需在开发者后台把
-    /// `privacy_mode` 设为 1（服务端语义与字段名相反）。Bot 自己发的消息不推送。
+    /// In a community channel, only messages that mention the bot are pushed by default.
+    /// To receive every message, set `privacy_mode` to 1 in the developer console (the
+    /// server's meaning is the opposite of the field name). Messages the bot sends itself
+    /// are not pushed.
     Message(Message),
-    /// 表态。只有用户给 **Bot 自己发的消息**表态时才会推送。
-    /// `data` 含 `name`（表情名，如 `thumbs_up`）、`enable`（`true` 为新增，`false` 为取消）。
+    /// A reaction. Pushed only when a user reacts to **a message the bot itself sent**.
+    /// `data` contains `name` (the emoji name, such as `thumbs_up`) and `enable`
+    /// (`true` to add, `false` to remove).
     Reaction(EventPayload),
-    /// 成员加入社区。`data` 含 `event_id`、`joined_at`、`join_method`
-    /// （`invite_code` / `exclusive_invite_code` / `direct` / `create` / `bot`），
-    /// 经邀请码加入时另带 `inviter`、`code`。
+    /// A member joined the community. `data` contains `event_id`, `joined_at`, and `join_method`
+    /// (`invite_code` / `exclusive_invite_code` / `direct` / `create` / `bot`).
+    /// A join via invite code also includes `inviter` and `code`.
     MemberJoin(EventPayload),
-    /// 成员离开社区（主动退出或被移出）。`data` 含 `event_id`、`left_at`，被移出时另带 `executor`。
+    /// A member left the community (they left, or they were removed). `data` contains `event_id` and `left_at`. A removal also includes `executor`.
     MemberLeave(EventPayload),
-    /// 消息被删除。
+    /// A message was deleted.
     MessageDelete(EventPayload),
-    /// 用户触发了斜杠命令。`data` 含 `app_id`、`channel_id` 和命令数据 `data`（`command_id`、选项等）。
+    /// A user ran a slash command. `data` contains `app_id`, `channel_id`, and the command
+    /// payload `data` (`command_id`, options, and so on).
     ///
-    /// 目前服务端不填 `community_id`，它总是 `None`。
+    /// The server does not fill `community_id` today, so it is always `None`.
     InteractionCreate(EventPayload),
-    /// 用户回调。
+    /// A user callback.
     Callback(EventPayload),
-    /// SDK 不认识的内容，原样交给开发者。
+    /// Content the SDK does not recognize, handed to you as-is.
     ///
-    /// 目前服务端会把它不认识的事件名统一改写成 `"Unknown"`，所以这里的 `action`
-    /// 往往拿不到原始事件名，只有 `raw_json` 里的事件数据。
+    /// The server currently rewrites event names it does not recognize to `"Unknown"`,
+    /// so `action` here often does not contain the original event name. The event data
+    /// is only in `raw_json`.
     Unknown {
-        /// 事件名。无法解析的消息为 `"im"`。
+        /// The event name. An unparseable message uses `"im"`.
         action: String,
-        /// 原始 JSON。
+        /// The raw JSON.
         raw_json: String,
     },
-    /// 连接断开，即将在 `delay` 后第 `attempt` 次重连。
+    /// The connection dropped and will reconnect for the `attempt`-th time after `delay`.
     ///
-    /// 断开期间平台产生的消息和事件在平台队列里暂存（最多 10000 条），重连后送达。
+    /// Messages and events the platform produces while disconnected stay in the platform
+    /// queue (at most 10000 items) and are delivered after reconnect.
     Reconnecting {
-        /// 第几次尝试，从 1 开始。
+        /// Which attempt this is, starting at 1.
         attempt: u32,
-        /// 本次重连前等待的时长。
+        /// How long to wait before this reconnect.
         delay: std::time::Duration,
-        /// 断开或上一次重连失败的原因。
+        /// Why the connection dropped, or why the previous reconnect failed.
         reason: String,
     },
-    /// 重连成功。
+    /// Reconnected successfully.
     Reconnected,
 }
 
-/// 推送的消息。
+/// A pushed message.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[non_exhaustive]
 pub struct Message {
-    /// 消息 ID。
+    /// Message ID.
     pub message_id: MessageId,
-    /// 所在频道。
+    /// The channel it is in.
     pub channel_id: ChannelId,
-    /// 频道类型。
+    /// Channel type.
     pub channel_type: ChannelType,
-    /// 所在社区。私聊消息为 `None`。
+    /// The community it is in. `None` for a direct message.
     #[serde(default)]
     pub community_id: Option<CommunityId>,
-    /// 发送者。
+    /// The sender.
     pub user_id: UserId,
-    /// 发送者的资料。
+    /// The sender's profile.
     #[serde(default)]
     pub author: Option<Author>,
-    /// 正文。
+    /// The body.
     #[serde(default)]
     pub content: Option<String>,
-    /// 发送端传入的 nonce。
+    /// The nonce supplied by the sender.
     #[serde(default, deserialize_with = "opt_i64_from_string_or_number")]
     pub nonce: Option<i64>,
-    /// 附件的原始 JSON 字符串，用 [`Message::attachments`] 解析。
+    /// The raw JSON string of the attachments. Parse it with [`Message::attachments`].
     #[serde(default, rename = "attachments")]
     pub attachments_json: Option<String>,
-    /// 发送时间。
+    /// When it was sent.
     #[serde(default)]
     pub created_at: Option<String>,
 }
 
 impl Message {
-    /// 解析附件。没有附件时返回空列表。
+    /// Parse the attachments. Returns an empty list when there are none.
     pub fn attachments(&self) -> Result<Vec<Attachment>, serde_json::Error> {
         match self.attachments_json.as_deref().map(str::trim) {
             None | Some("") | Some("null") => Ok(Vec::new()),
@@ -100,49 +106,49 @@ impl Message {
     }
 }
 
-/// 消息发送者的资料。
+/// Profile of the message sender.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[non_exhaustive]
 pub struct Author {
-    /// 社区昵称。
+    /// Community nickname.
     #[serde(default)]
     pub nickname: Option<String>,
-    /// 用户名。
+    /// Username.
     #[serde(default)]
     pub username: Option<String>,
-    /// 头像。
+    /// Avatar.
     #[serde(default)]
     pub avatar: Option<String>,
-    /// 是否是 Bot。
+    /// Whether this is a bot.
     #[serde(default)]
     pub bot: Option<bool>,
 }
 
-/// 事件的公共字段与携带数据。
+/// Fields shared by events, plus the payload they carry.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[non_exhaustive]
 pub struct EventPayload {
-    /// 社区。
+    /// Community.
     #[serde(default)]
     pub community_id: Option<CommunityId>,
-    /// 频道。
+    /// Channel.
     #[serde(default)]
     pub channel_id: Option<ChannelId>,
-    /// 触发事件的用户。
+    /// The user who triggered the event.
     #[serde(default)]
     pub user_id: Option<UserId>,
-    /// 相关消息。
+    /// The related message.
     #[serde(default)]
     pub message_id: Option<MessageId>,
-    /// 事件时间（Unix 秒）。
+    /// Event time (Unix seconds).
     #[serde(default, deserialize_with = "opt_i64_from_string_or_number")]
     pub created_at: Option<i64>,
-    /// 事件携带的数据，结构随事件种类而异。
+    /// Data carried by the event. The shape depends on the event kind.
     #[serde(default)]
     pub data: serde_json::Value,
 }
 
-/// 一帧推送：`im` 为消息，`event` 为事件，两者可能同时出现。
+/// One push frame: `im` holds messages and `event` holds events. Both can appear together.
 #[derive(Deserialize)]
 struct Frame {
     #[serde(default)]
@@ -151,7 +157,7 @@ struct Frame {
     event: Option<Vec<serde_json::Value>>,
 }
 
-/// 把一帧拆成多项内容。单条内容解析失败不影响同一帧里的其它内容。
+/// Split one frame into items. A single item that fails to parse does not affect the others in the same frame.
 pub(crate) fn parse_frame(text: &str) -> Vec<Event> {
     let frame: Frame = match serde_json::from_str(text) {
         Ok(frame) => frame,

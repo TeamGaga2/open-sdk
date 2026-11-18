@@ -1,6 +1,6 @@
-//! 各接口的请求构造器、返回类型和错误类型。
+//! Request builders, response types, and error types for each API.
 //!
-//! 每个接口对应 [`Client`](crate::Client) 上的一个方法，先链式设置参数，再调用 `send()`：
+//! Each API is a method on [`Client`](crate::Client). Set parameters with the builder, then call `send()`:
 //!
 //! ```no_run
 //! # async fn run(client: teamgaga_bot::Client) -> Result<(), Box<dyn std::error::Error>> {
@@ -15,7 +15,8 @@
 //! # Ok(()) }
 //! ```
 //!
-//! 必填参数缺失时，`send()` 返回 [`SdkError::Build`](crate::SdkError::Build)，不会发出请求。
+//! If a required parameter is missing, `send()` returns [`SdkError::Build`](crate::SdkError::Build)
+//! and does not send a request.
 
 pub mod channel;
 pub mod command;

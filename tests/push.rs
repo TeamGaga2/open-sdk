@@ -1,6 +1,7 @@
-//! 推送连接：收帧、断线重连、握手失败、空闲检测。用本地 WebSocket 服务模拟平台。
+//! Push connection: receiving frames, reconnecting, handshake failures, and idle detection.
+//! A local WebSocket server stands in for the platform.
 
-// 握手回调的签名由 tungstenite 规定
+// The handshake callback signature is fixed by tungstenite.
 #![allow(clippy::result_large_err)]
 
 use std::sync::{Arc, Mutex};
@@ -29,7 +30,7 @@ fn client_for(addr: std::net::SocketAddr) -> Client {
 
 const FRAME: &str = r#"{"im":[{"message_id":"2","channel_id":"1","user_id":"7","channel_type":0,"content":"hi"}],"event":[{"action":"Reaction","channel_id":"1","message_id":"2","user_id":"7","data":{"name":"👍"}}]}"#;
 
-/// 接受一条 WebSocket 连接，记录握手请求的 URI 和鉴权头。
+/// Accept one WebSocket connection and record the handshake URI and authorization header.
 async fn accept(
     listener: &TcpListener,
     seen: Arc<Mutex<Vec<(String, String)>>>,
@@ -48,7 +49,7 @@ async fn accept(
     .unwrap()
 }
 
-/// 对下一条 TCP 连接直接回一个 HTTP 响应，模拟握手被拒。
+/// Answer the next TCP connection with a raw HTTP response, simulating a rejected handshake.
 async fn reject(listener: &TcpListener, status_line: &str, body: &str) {
     let (mut tcp, _) = listener.accept().await.unwrap();
     let mut buf = [0u8; 4096];
@@ -79,7 +80,7 @@ async fn receives_messages_and_events() {
         let mut ws = accept(&listener, server_seen).await;
         ws.send(WsMessage::Ping(Vec::new().into())).await.unwrap();
         ws.send(WsMessage::Text(FRAME.into())).await.unwrap();
-        // 客户端应回应心跳
+        // The client should answer the heartbeat.
         loop {
             match ws.next().await {
                 Some(Ok(WsMessage::Pong(_))) => return true,
@@ -118,11 +119,11 @@ async fn reconnects_after_server_closes() {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let server_seen = seen.clone();
     tokio::spawn(async move {
-        // 第一条连接：推一帧后关闭（模拟被接管或网关断开）
+        // First connection: push one frame, then close (stand-in for a takeover or a gateway drop).
         let mut ws = accept(&listener, server_seen.clone()).await;
         ws.send(WsMessage::Text(FRAME.into())).await.unwrap();
         ws.close(None).await.unwrap();
-        // 第二条连接：重连上来后继续推送
+        // Second connection: keep pushing after the client reconnects.
         let mut ws = accept(&listener, server_seen).await;
         ws.send(WsMessage::Text(FRAME.into())).await.unwrap();
         tokio::time::sleep(Duration::from_secs(5)).await;
@@ -147,7 +148,7 @@ async fn idle_connection_is_detected() {
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
         let seen = Arc::new(Mutex::new(Vec::new()));
-        // 建连后一声不吭，也不读：模拟半开连接
+        // Say nothing and read nothing after the connection is up: a half-open connection.
         let _ws = accept(&listener, seen.clone()).await;
         let _ws2 = accept(&listener, seen).await;
         tokio::time::sleep(Duration::from_secs(10)).await;
@@ -206,7 +207,7 @@ async fn fatal_error_during_reconnect_ends_the_stream() {
         let mut ws = accept(&listener, Arc::new(Mutex::new(Vec::new()))).await;
         ws.close(None).await.unwrap();
         drop(ws);
-        // Token 在此期间被重置
+        // The token is reset in the meantime.
         reject(&listener, "401 Unauthorized", "{}").await;
     });
 

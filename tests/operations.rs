@@ -1,4 +1,4 @@
-//! 每个接口的成功与失败场景，对照 tgg-open 路由表的路径、方法与请求体。
+//! Success and failure cases for each API, checked against the tgg-open route table's path, method, and body.
 
 mod common;
 
@@ -38,7 +38,7 @@ fn is_unhandled<E: std::fmt::Debug>(err: &SdkError<E>, code: i32) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// Bot 与用户
+// Bot and users
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
@@ -112,7 +112,7 @@ async fn set_user_card() {
         .and(path("/api/bot/v1/users/7/cards"))
         .and(body_json(json!({
             "community_id": "9",
-            "data": {"primary": {"upper": "Lv.10", "lower": "黄金"}, "secondary": [{"upper": "胜场", "lower": "42"}]},
+            "data": {"primary": {"upper": "Lv.10", "lower": "gold"}, "secondary": [{"upper": "wins", "lower": "42"}]},
             "provider_user_id": "steam-1"
         })))
         .respond_with(ok(json!(null)))
@@ -122,7 +122,7 @@ async fn set_user_card() {
         .set_user_card()
         .user_id(U)
         .community_id(C)
-        .card(UserCard::new("Lv.10").lower("黄金").secondary("胜场", "42"))
+        .card(UserCard::new("Lv.10").lower("gold").secondary("wins", "42"))
         .provider_user_id("steam-1")
         .send()
         .await
@@ -200,7 +200,7 @@ async fn delete_user_card_error() {
 }
 
 // ---------------------------------------------------------------------------
-// 频道
+// Channels
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
@@ -209,7 +209,7 @@ async fn list_channels() {
     Mock::given(method("GET"))
         .and(path("/api/bot/v1/communities/9/channels"))
         .respond_with(ok(json!([{
-            "channel_id": "1", "community_id": "9", "parent_id": "0", "name": "活动",
+            "channel_id": "1", "community_id": "9", "parent_id": "0", "name": "events",
             "position": 1, "type": 13, "description": "", "link": "https://x.com"
         }])))
         .mount(&server)
@@ -248,7 +248,7 @@ async fn create_link_channel() {
     Mock::given(method("POST"))
         .and(path("/api/bot/v1/communities/9/channels"))
         .and(body_json(
-            json!({"name": "活动中心", "link": "teamgaga://mini/a", "parent_id": "5"}),
+            json!({"name": "events hub", "link": "teamgaga://mini/a", "parent_id": "5"}),
         ))
         .respond_with(ok(json!({"channel_id": "11"})))
         .mount(&server)
@@ -256,7 +256,7 @@ async fn create_link_channel() {
     let created = client
         .create_link_channel()
         .community_id(C)
-        .name(" 活动中心 ")
+        .name(" events hub ")
         .link("teamgaga://mini/a")
         .parent_id(ChannelId::new(5))
         .send()
@@ -335,7 +335,7 @@ async fn update_link_channel_errors() {
 }
 
 // ---------------------------------------------------------------------------
-// 社区与成员
+// Community and members
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
@@ -344,7 +344,7 @@ async fn get_community() {
     Mock::given(method("GET"))
         .and(path("/api/bot/v1/communities/9"))
         .respond_with(ok(json!({
-            "community_id": "9", "owner_id": "7", "name": "社区", "icon": "i",
+            "community_id": "9", "owner_id": "7", "name": "community", "icon": "i",
             "description": "d", "private": false
         })))
         .mount(&server)
@@ -451,7 +451,7 @@ async fn list_members() {
         .and(path("/api/bot/v1/communities/9/members"))
         .and(query_param("after", "2"))
         .and(query_param("limit", "50"))
-        .and(query_param("keyword", "小 明&"))
+        .and(query_param("keyword", "xiao ming&"))
         .respond_with(ok(
             json!([{"user_id": "7", "username": "u", "nickname": "n"}]),
         ))
@@ -462,7 +462,7 @@ async fn list_members() {
         .community_id(C)
         .page(2)
         .limit(50)
-        .keyword("小 明&")
+        .keyword("xiao ming&")
         .send()
         .await
         .unwrap();
@@ -506,7 +506,7 @@ async fn list_roles() {
         .and(path("/api/bot/v1/communities/9/roles"))
         .respond_with(ok(json!([{
             "community_id": "9", "role_id": "3", "color": 255, "visible": true, "type": 0,
-            "mentionable": false, "name": "管理员", "permissions": "-9223372036854775808", "position": 1, "tags": null
+            "mentionable": false, "name": "admin", "permissions": "-9223372036854775808", "position": 1, "tags": null
         }])))
         .mount(&server)
         .await;
@@ -800,7 +800,7 @@ async fn create_link_channel_permission_denied() {
         client
             .create_link_channel()
             .community_id(C)
-            .name("活动中心")
+            .name("events hub")
             .link("teamgaga://mini/a")
             .send()
             .await,
@@ -845,7 +845,7 @@ async fn get_invite_code_status_rejects_bad_code() {
 }
 
 // ---------------------------------------------------------------------------
-// 消息
+// Messages
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
@@ -1245,7 +1245,7 @@ async fn set_message_slots_errors() {
 }
 
 // ---------------------------------------------------------------------------
-// 斜杠命令
+// Slash commands
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
@@ -1254,9 +1254,9 @@ async fn install_commands() {
     Mock::given(method("PUT"))
         .and(path("/api/bot/v1/apps/20/commands"))
         .and(body_json(json!([
-            {"name": "roll", "description": "掷骰子", "visible_level": 3, "type": 3,
+            {"name": "roll", "description": "Roll a die", "visible_level": 3, "type": 3,
              "options": [{"name": "sides", "description": null, "type": 4, "required": true,
-                          "choices": [{"name": "六面", "value": 6}]}]},
+                          "choices": [{"name": "Six-sided", "value": 6}]}]},
             {"name": "web", "description": null, "visible_level": 0, "type": 1, "command_id": "8",
              "content": {"url": "https://x.com"}}
         ])))
@@ -1268,12 +1268,12 @@ async fn install_commands() {
         .bot_id(BOT)
         .command(
             Command::new("roll", CommandType::ApplicationCommand)
-                .description("掷骰子")
+                .description("Roll a die")
                 .visible_level(VisibleLevel::Community)
                 .option(
                     CommandOption::new("sides", CommandOptionType::Integer)
                         .required(true)
-                        .choice("六面", 6i64),
+                        .choice("Six-sided", 6i64),
                 ),
         )
         .command(

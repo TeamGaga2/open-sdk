@@ -1,7 +1,7 @@
-//! TeamGaGa 开放平台 Bot SDK。
+//! Bot SDK for the TeamGaGa open platform.
 //!
-//! 把平台的 Bot 接口逐个映射为可以直接调用的方法，并提供接收消息和事件的推送连接。
-//! 只需一个 Bot Token：
+//! Maps each Bot API to a method you can call directly, and provides a push connection
+//! that receives messages and events. All you need is a Bot Token:
 //!
 //! ```no_run
 //! use teamgaga_bot::{ChannelId, Client};
@@ -18,13 +18,17 @@
 //! # Ok(()) }
 //! ```
 //!
-//! - 配置：[`Config`]
-//! - 接口一览：[`Client`] 上的方法，请求构造器与错误类型在 [`operation`] 下
-//! - 错误处理：[`SdkError`]
-//! - 接收消息：[`push`]
+//! - Configuration: [`Config`]
+//! - API overview: methods on [`Client`]. Request builders and error types live under [`operation`]
+//! - Error handling: [`SdkError`]
+//! - Receiving messages: [`push`]
 //!
-//! SDK 只覆盖以 Bot Token 鉴权的 Bot 接口，不包含开发者后台、OAuth 和内部接口。
-//! SDK 默认不重试任何请求，见 [`SdkError::is_retryable`]。
+//! The SDK covers only Bot APIs authenticated with a Bot Token. It does not include the
+//! developer console, OAuth, or internal APIs.
+//! The SDK does not retry any request by default. See [`SdkError::is_retryable`].
+//!
+//! No open-source license has been approved yet. Until the company approves one, use this
+//! crate only inside the company, as a git dependency. See the readme.
 
 #![warn(missing_docs)]
 

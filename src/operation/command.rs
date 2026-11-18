@@ -1,7 +1,8 @@
-//! 斜杠命令：安装（覆盖式）、修改、删除。
+//! Slash commands: install (full replace), update, and delete.
 //!
-//! 命令接口的路径里带应用 ID，它与 Bot ID 相同，可以从 [`Client::get_me`] 拿到，
-//! 传入的值必须是当前 Token 对应的 Bot，否则服务端返回无权限。
+//! Command API paths include the application ID, which is the same as the bot ID.
+//! Get it from [`Client::get_me`]. The value must be the bot that owns the current
+//! token, or the server returns permission denied.
 
 use super::{invalid, required};
 use crate::client::{ApiRequest, Ignored};
@@ -10,15 +11,15 @@ use crate::id::{BotId, CommandId};
 use crate::model::Command;
 use crate::Client;
 
-/// 一个 Bot 最多安装的命令数。
+/// The most commands one bot can install.
 pub const MAX_COMMANDS: usize = 25;
 
 impl Client {
-    /// 安装命令，**覆盖式**：本次传入的命令集合替换 Bot 现有的全部命令。
+    /// Install commands, as a **full replace**: the set you pass replaces every command the bot currently has.
     /// `PUT /bot/v1/apps/{bot_id}/commands`
     ///
-    /// 命令带上 [`Command::command_id`] 表示保留原命令，不带表示新增。
-    /// 最多 [`MAX_COMMANDS`] 个，SDK 在本地校验。
+    /// A command that includes [`Command::command_id`] keeps the existing command; one without it is new.
+    /// At most [`MAX_COMMANDS`] commands. The SDK checks this locally.
     pub fn install_commands(&self) -> InstallCommands {
         InstallCommands {
             client: self.clone(),
@@ -27,7 +28,7 @@ impl Client {
         }
     }
 
-    /// 修改一个已有命令。`PATCH /bot/v1/apps/{bot_id}/commands`
+    /// Update an existing command. `PATCH /bot/v1/apps/{bot_id}/commands`
     pub fn update_command(&self) -> UpdateCommand {
         UpdateCommand {
             client: self.clone(),
@@ -37,7 +38,7 @@ impl Client {
         }
     }
 
-    /// 删除一个命令。`DELETE /bot/v1/apps/{bot_id}/commands/{command_id}`
+    /// Delete a command. `DELETE /bot/v1/apps/{bot_id}/commands/{command_id}`
     pub fn delete_command(&self) -> DeleteCommand {
         DeleteCommand {
             client: self.clone(),
@@ -49,7 +50,7 @@ impl Client {
 
 macro_rules! bot_id_setter {
     () => {
-        /// 当前 Bot 的 ID，必填。见 [`Client::get_me`]。
+        /// ID of the current bot. Required. See [`Client::get_me`].
         pub fn bot_id(mut self, bot_id: impl Into<BotId>) -> Self {
             self.bot_id = Some(bot_id.into());
             self
@@ -59,7 +60,7 @@ macro_rules! bot_id_setter {
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::install_commands`] 的请求构造器。
+/// Request builder for [`Client::install_commands`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct InstallCommands {
@@ -69,11 +70,11 @@ pub struct InstallCommands {
 }
 
 service_error! {
-    /// [`Client::install_commands`] 的错误。
+    /// Errors for [`Client::install_commands`].
     InstallCommandsError {
-        /// 命令定义不合法，例如重名、类型与选项不匹配。
+        /// The command definition is invalid, for example a duplicate name or a type that does not match its options.
         InvalidCommand = 1003 => "invalid command definition",
-        /// `bot_id` 不是当前 Token 对应的 Bot。
+        /// `bot_id` is not the bot that owns the current token.
         PermissionDenied = 1200 => "bot_id does not belong to this bot token",
     }
 }
@@ -81,19 +82,19 @@ service_error! {
 impl InstallCommands {
     bot_id_setter!();
 
-    /// 追加一个命令。
+    /// Append one command.
     pub fn command(mut self, command: Command) -> Self {
         self.commands.push(command);
         self
     }
 
-    /// 追加多个命令。
+    /// Append several commands.
     pub fn commands(mut self, commands: impl IntoIterator<Item = Command>) -> Self {
         self.commands.extend(commands);
         self
     }
 
-    /// 发送请求。传入空集合会清空 Bot 的全部命令。
+    /// Send the request. An empty set clears every command on the bot.
     pub async fn send(self) -> Result<(), SdkError<InstallCommandsError>> {
         let bot_id = required(self.bot_id, "bot_id")?;
         if self.commands.len() > MAX_COMMANDS {
@@ -114,7 +115,7 @@ impl InstallCommands {
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::update_command`] 的请求构造器。
+/// Request builder for [`Client::update_command`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct UpdateCommand {
@@ -125,13 +126,13 @@ pub struct UpdateCommand {
 }
 
 service_error! {
-    /// [`Client::update_command`] 的错误。
+    /// Errors for [`Client::update_command`].
     UpdateCommandError {
-        /// 命令不存在。
+        /// The command does not exist.
         CommandNotFound = 1002 => "command not found",
-        /// 命令定义不合法。
+        /// The command definition is invalid.
         InvalidCommand = 1003 => "invalid command definition",
-        /// `bot_id` 不是当前 Token 对应的 Bot。
+        /// `bot_id` is not the bot that owns the current token.
         PermissionDenied = 1200 => "bot_id does not belong to this bot token",
     }
 }
@@ -139,19 +140,19 @@ service_error! {
 impl UpdateCommand {
     bot_id_setter!();
 
-    /// 要修改的命令，必填。
+    /// The command to update. Required.
     pub fn command_id(mut self, command_id: impl Into<CommandId>) -> Self {
         self.command_id = Some(command_id.into());
         self
     }
 
-    /// 新的命令定义，必填。
+    /// The new command definition. Required.
     pub fn command(mut self, command: Command) -> Self {
         self.command = Some(command);
         self
     }
 
-    /// 发送请求。
+    /// Send the request.
     pub async fn send(self) -> Result<(), SdkError<UpdateCommandError>> {
         let bot_id = required(self.bot_id, "bot_id")?;
         let command_id = required(self.command_id, "command_id")?;
@@ -171,7 +172,7 @@ impl UpdateCommand {
 
 // ---------------------------------------------------------------------------
 
-/// [`Client::delete_command`] 的请求构造器。
+/// Request builder for [`Client::delete_command`].
 #[derive(Debug, Clone)]
 #[must_use = "call `.send().await` to execute the request"]
 pub struct DeleteCommand {
@@ -181,11 +182,11 @@ pub struct DeleteCommand {
 }
 
 service_error! {
-    /// [`Client::delete_command`] 的错误。
+    /// Errors for [`Client::delete_command`].
     DeleteCommandError {
-        /// 命令不存在。
+        /// The command does not exist.
         CommandNotFound = 1002 => "command not found",
-        /// `bot_id` 不是当前 Token 对应的 Bot。
+        /// `bot_id` is not the bot that owns the current token.
         PermissionDenied = 1200 => "bot_id does not belong to this bot token",
     }
 }
@@ -193,13 +194,13 @@ service_error! {
 impl DeleteCommand {
     bot_id_setter!();
 
-    /// 要删除的命令，必填。
+    /// The command to delete. Required.
     pub fn command_id(mut self, command_id: impl Into<CommandId>) -> Self {
         self.command_id = Some(command_id.into());
         self
     }
 
-    /// 发送请求。
+    /// Send the request.
     pub async fn send(self) -> Result<(), SdkError<DeleteCommandError>> {
         let bot_id = required(self.bot_id, "bot_id")?;
         let command_id = required(self.command_id, "command_id")?;

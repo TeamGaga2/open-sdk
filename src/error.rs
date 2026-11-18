@@ -1,78 +1,81 @@
-//! 错误类型。
+//! Error types.
 //!
-//! 每个接口返回 `Result<T, SdkError<E>>`：
+//! Each API returns `Result<T, SdkError<E>>`:
 //!
-//! - [`SdkError`] 的公共变体表达所有接口共有的失败：参数缺失、鉴权失败、应用被禁用、
-//!   被限流、超时、网络异常、响应解析失败。
-//! - `E` 是该接口自己的错误枚举，放在 [`SdkError::Service`] 里。它只为确定会出现的失败原因
-//!   命名变体，SDK 不认识的业务码统一落入 `Unhandled { code, message }`，保留原始业务码和信息。
+//! - The common variants of [`SdkError`] cover failures shared by every API: a missing
+//!   parameter, authentication failure, a disabled app, rate limiting, timeout, a network
+//!   error, or a response that cannot be parsed.
+//! - `E` is that API's own error enum, stored in [`SdkError::Service`]. It names only the
+//!   failure reasons that are known to occur. Service codes the SDK does not recognize fall
+//!   into `Unhandled { code, message }`, which keeps the original code and message.
 //!
-//! 所有错误枚举都是 `#[non_exhaustive]`，以后补充具名变体不算破坏性升级。
-//! 匹配时请保留通配分支。
+//! Every error enum is `#[non_exhaustive]`. Adding a named variant later is not a breaking
+//! change. Keep a wildcard arm when you match.
 
 use std::error::Error as StdError;
 use std::fmt;
 
-/// 装箱的底层错误。
+/// A boxed underlying error.
 pub type BoxError = Box<dyn StdError + Send + Sync + 'static>;
 
-/// 接口调用的错误。`E` 是该接口自己的错误枚举。
+/// An error from an API call. `E` is that API's own error enum.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum SdkError<E> {
-    /// 请求在发出前就被拒绝：必填参数缺失或取值非法。没有发出任何网络请求。
+    /// The request was rejected before it was sent: a required parameter is missing or a
+    /// value is invalid. No network request was made.
     #[error("invalid request: {0}")]
     Build(#[from] BuildError),
 
-    /// Bot Token 无效。重试没有意义，需要检查 Token。
+    /// The Bot Token is invalid. Retrying will not help; check the token.
     #[error("bot token was rejected")]
     Unauthorized,
 
-    /// 应用已被停用。
+    /// The app has been disabled.
     #[error("the app behind this bot is disabled")]
     AppDisabled,
 
-    /// 被限流。稍后重试。
+    /// The request was rate limited. Retry later.
     #[error("rate limited")]
     RateLimited,
 
-    /// 请求超时。写接口超时后，请求可能已经在服务端执行过。
+    /// The request timed out. After a write times out, the request may already have run on the server.
     #[error("request timed out")]
     Timeout,
 
-    /// 连接失败、连接中断等网络错误。
+    /// A network error, such as a failed or dropped connection.
     #[error("network error")]
     Network(#[source] BoxError),
 
-    /// 响应无法解析。
+    /// The response could not be parsed.
     #[error("failed to decode response")]
     Decode {
-        /// 原始响应体（截断到 1 KiB）。
+        /// The raw response body, truncated to 1 KiB.
         body: String,
-        /// 底层解析错误。
+        /// The underlying parse error.
         #[source]
         source: BoxError,
     },
 
-    /// 服务端返回了非预期的 HTTP 状态码，且响应体不是标准格式。
+    /// The server returned an unexpected HTTP status, and the body is not in the standard format.
     #[error("unexpected http status {status}")]
     Http {
-        /// HTTP 状态码。
+        /// The HTTP status code.
         status: u16,
-        /// 原始响应体（截断到 1 KiB）。
+        /// The raw response body, truncated to 1 KiB.
         body: String,
     },
 
-    /// 接口自己的业务错误。
+    /// A service error specific to this API.
     #[error(transparent)]
     Service(E),
 }
 
 impl<E> SdkError<E> {
-    /// 这类错误重试后是否可能成功：限流、超时、网络错误和 5xx 返回 `true`。
+    /// Whether a retry might succeed: rate limiting, timeout, network errors, and 5xx return `true`.
     ///
-    /// SDK 本身从不自动重试。写接口没有幂等保护，超时后重试可能导致重复执行，
-    /// 是否重试由调用方决定。
+    /// The SDK itself never retries. Write APIs have no idempotency protection, so retrying
+    /// after a timeout can run the operation twice. The caller decides whether to retry.
     pub fn is_retryable(&self) -> bool {
         match self {
             Self::RateLimited | Self::Timeout | Self::Network(_) => true,
@@ -81,7 +84,7 @@ impl<E> SdkError<E> {
         }
     }
 
-    /// 取出接口自己的业务错误。
+    /// Borrow the API's own service error.
     pub fn as_service_error(&self) -> Option<&E> {
         match self {
             Self::Service(e) => Some(e),
@@ -89,7 +92,7 @@ impl<E> SdkError<E> {
         }
     }
 
-    /// 取出接口自己的业务错误，消耗 `self`。
+    /// Take the API's own service error, consuming `self`.
     pub fn into_service_error(self) -> Option<E> {
         match self {
             Self::Service(e) => Some(e),
@@ -98,17 +101,17 @@ impl<E> SdkError<E> {
     }
 }
 
-/// 请求在发出前被拒绝的原因。
+/// Why a request was rejected before it was sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum BuildError {
-    /// 必填参数没有设置。
+    /// A required parameter was not set.
     MissingField(&'static str),
-    /// 参数取值非法。
+    /// A parameter value is invalid.
     InvalidField {
-        /// 参数名。
+        /// The parameter name.
         field: &'static str,
-        /// 原因。
+        /// The reason.
         reason: String,
     },
 }
@@ -124,15 +127,16 @@ impl fmt::Display for BuildError {
 
 impl StdError for BuildError {}
 
-/// 由业务码构造接口错误。
+/// Build an API error from a service code.
 pub(crate) trait ServiceError: Sized {
     fn from_code(code: i32, message: String) -> Self;
 }
 
-/// 定义一个接口的错误枚举。
+/// Define an API's error enum.
 ///
-/// 带 `= 业务码` 的变体由服务端返回的业务码映射而来；不带的是 SDK 本地校验产生的错误。
-/// 自动追加 `Unhandled { code, message }`。
+/// Variants with `= service code` are mapped from the service code the server returns.
+/// Variants without one are errors produced by local validation in the SDK.
+/// `Unhandled { code, message }` is appended automatically.
 macro_rules! service_error {
     (
         $(#[$meta:meta])*
@@ -145,12 +149,12 @@ macro_rules! service_error {
         #[non_exhaustive]
         pub enum $name {
             $( $(#[$vmeta])* #[error($msg)] $variant, )*
-            /// SDK 尚未命名的业务码，保留服务端返回的原始业务码和信息。
+            /// A service code the SDK has not named yet. Keeps the original code and message from the server.
             #[error("unhandled service error (code {code}): {message}")]
             Unhandled {
-                /// 业务码。
+                /// The service code.
                 code: i32,
-                /// 服务端返回的提示信息。
+                /// The message returned by the server.
                 message: String,
             },
         }
@@ -166,7 +170,7 @@ macro_rules! service_error {
         }
 
         impl $name {
-            /// 服务端返回的业务码。本地校验产生的错误返回 `None`。
+            /// The service code returned by the server. Errors from local validation return `None`.
             pub fn code(&self) -> Option<i32> {
                 match self {
                     $( $( Self::$variant => Some($code), )? )*
@@ -181,7 +185,7 @@ macro_rules! service_error {
 
 pub(crate) use service_error;
 
-/// 把响应体截断到 1 KiB，用于错误信息。
+/// Truncate a response body to 1 KiB for use in error messages.
 pub(crate) fn truncate_body(bytes: &[u8]) -> String {
     const LIMIT: usize = 1024;
     let text = String::from_utf8_lossy(bytes);

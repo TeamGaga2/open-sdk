@@ -2,12 +2,13 @@
 name = "teamgaga-bot"
 version = "0.1.0"
 edition = "2021"
-description = "TeamGaGa 开放平台 Bot SDK：Bot 接口的类型化客户端与推送连接"
+description = "Typed client and push connection for the TeamGaGa open-platform Bot APIs"
 readme = "README.md"
 repository = "https://git.teamgaga.com/teamgaga/server/teamgaga-bot"
 keywords = ["teamgaga", "bot", "sdk"]
 categories = ["api-bindings", "asynchronous"]
-# 开源许可证待公司审批，审批前禁止发布到 crates.io；公司内部以 git 依赖引用
+# No open-source license yet. publish stays false until the company approves one.
+# Until then, use it only inside the company, as a git dependency.
 publish = false
 
 [dependencies]

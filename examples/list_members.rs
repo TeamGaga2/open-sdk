@@ -1,4 +1,4 @@
-//! 分页查询社区成员。SDK 只做单页查询，翻页由开发者控制。
+//! Page through community members. The SDK fetches one page at a time; you control paging.
 //!
 //! ```sh
 //! TGG_BOT_TOKEN=xxx cargo run --example list_members -- <community_id> [role_id]
@@ -20,8 +20,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     match role_id {
         None => {
-            // 社区成员：按页码翻页，页码从 1 开始；返回数量少于每页条数即为最后一页。
-            // 排序不稳定，翻页期间有成员进出时可能重复或遗漏。
+            // Community members: page by number, starting at 1. A page shorter than
+            // the page size is the last page. Order is unstable, so members who join
+            // or leave while you page can be repeated or skipped.
             let mut page = 1;
             loop {
                 let members = client
@@ -41,8 +42,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         Some(role_id) => {
-            // 身份组成员：按游标翻页，传上一页最后一个成员的 ID；
-            // 只能以「返回空页」判断结束，不满一页不代表已到最后。
+            // Role members: page by cursor, passing the last member ID of the previous page.
+            // Stop only on an empty page. A short page does not mean you are done.
             let mut after = None;
             loop {
                 let mut request = client

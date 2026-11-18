@@ -1,4 +1,4 @@
-//! 客户端与 HTTP 调用核心。
+//! The client and the HTTP call core.
 
 use std::sync::Arc;
 
@@ -10,14 +10,14 @@ use serde::Deserialize;
 use crate::config::{Config, ConfigError, Token};
 use crate::error::{truncate_body, SdkError, ServiceError};
 
-/// 每个请求都带的 User-Agent。网关 WAF 会对没有 UA 的请求返回 403。
+/// User-Agent sent on every request. The gateway WAF returns 403 for requests with no UA.
 pub(crate) const SDK_USER_AGENT: &str = concat!("teamgaga-bot/", env!("CARGO_PKG_VERSION"));
 
-/// TeamGaGa Bot 客户端。
+/// TeamGaGa Bot client.
 ///
-/// 内部持有一个 HTTP 连接池，所有接口共用。`Client` 可以低成本 `clone`，
-/// 复制出的实例共享同一个连接池。**请在整个程序里复用同一个 `Client`**，
-/// 不要每次请求都新建，否则连接无法复用。
+/// Holds one HTTP connection pool, shared by every API. `Client` is cheap to `clone`,
+/// and clones share that pool. **Reuse one `Client` for the whole program.**
+/// Do not build a new client for every request, or connections cannot be reused.
 ///
 /// ```no_run
 /// # async fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -40,17 +40,17 @@ struct Inner {
 }
 
 impl Client {
-    /// 只用 Bot Token 创建客户端，其余配置取缺省值。
+    /// Create a client from a Bot Token alone. Every other setting uses its default.
     pub fn new(token: impl Into<Token>) -> Result<Self, ConfigError> {
         Self::from_config(Config::builder().token(token).build()?)
     }
 
-    /// 从环境变量创建客户端，见 [`Config::from_env`]。
+    /// Create a client from environment variables. See [`Config::from_env`].
     pub fn from_env() -> Result<Self, ConfigError> {
         Self::from_config(Config::from_env()?)
     }
 
-    /// 用完整配置创建客户端。
+    /// Create a client from a full configuration.
     pub fn from_config(config: Config) -> Result<Self, ConfigError> {
         let mut headers = HeaderMap::new();
         let mut auth = HeaderValue::from_str(&config.token.authorization())
@@ -71,12 +71,12 @@ impl Client {
         })
     }
 
-    /// 当前配置。
+    /// The current configuration.
     pub fn config(&self) -> &Config {
         &self.inner.config
     }
 
-    /// 发送一个 Bot 接口请求，返回信封里的 `data`。
+    /// Send a Bot API request and return the `data` field of the envelope.
     pub(crate) async fn call<T, E>(&self, request: ApiRequest) -> Result<Option<T>, SdkError<E>>
     where
         T: DeserializeOwned,
@@ -99,7 +99,7 @@ impl Client {
     }
 }
 
-/// 一次 Bot 接口请求。`path` 是 `/bot` 之后的部分。
+/// One Bot API request. `path` is the part after `/bot`.
 #[derive(Debug)]
 pub(crate) struct ApiRequest {
     method: Method,
@@ -156,7 +156,7 @@ impl ApiRequest {
     }
 }
 
-/// 平台统一响应信封。
+/// The platform's standard response envelope.
 #[derive(Deserialize)]
 struct Envelope<T> {
     status: bool,
@@ -167,9 +167,9 @@ struct Envelope<T> {
     data: Option<T>,
 }
 
-/// 业务码：Token 无效。
+/// Service code: the token is invalid.
 const CODE_TOKEN_ERROR: i32 = 1103;
-/// 业务码：应用已停用。
+/// Service code: the app is disabled.
 const CODE_APP_DISABLED: i32 = 4003;
 
 fn parse_response<T, E>(status: StatusCode, bytes: &[u8]) -> Result<Option<T>, SdkError<E>>
@@ -177,10 +177,10 @@ where
     T: DeserializeOwned,
     E: ServiceError,
 {
-    // 以下三种状态码按状态码判断，不看响应体：
-    // - 429：限流中间件返回纯文本，没有信封。
-    // - 401：鉴权失败。
-    // - 403：应用被停用时服务端返回 403 + 1002 NotFound，而不是 AppDisabled。
+    // These three statuses are decided from the status code, ignoring the body:
+    // - 429: the rate-limit middleware returns plain text, with no envelope.
+    // - 401: authentication failed.
+    // - 403: a disabled app returns 403 + 1002 NotFound, not AppDisabled.
     match status {
         StatusCode::TOO_MANY_REQUESTS => return Err(SdkError::RateLimited),
         StatusCode::UNAUTHORIZED => return Err(SdkError::Unauthorized),
@@ -228,7 +228,7 @@ fn map_transport_error<E>(err: reqwest::Error) -> SdkError<E> {
     }
 }
 
-/// 要求 `data` 存在，否则视为解析失败。
+/// Require `data` to be present. Otherwise treat the response as a decode failure.
 pub(crate) fn require_data<T, E>(data: Option<T>) -> Result<T, SdkError<E>> {
     data.ok_or_else(|| SdkError::Decode {
         body: String::new(),
@@ -236,5 +236,5 @@ pub(crate) fn require_data<T, E>(data: Option<T>) -> Result<T, SdkError<E>> {
     })
 }
 
-/// 用于不关心返回内容的接口。
+/// Used by APIs that do not care about the response body.
 pub(crate) type Ignored = serde::de::IgnoredAny;

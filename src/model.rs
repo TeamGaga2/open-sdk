@@ -1,4 +1,4 @@
-//! 接口的请求与响应类型。只包含对外字段。
+//! Request and response types for the APIs. Public fields only.
 
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -8,185 +8,185 @@ use crate::id::{BotId, ChannelId, CommandId, CommunityId, MessageId, RoleId, Use
 // Bot
 // ---------------------------------------------------------------------------
 
-/// Bot 自身信息。
+/// The bot's own profile.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[non_exhaustive]
 pub struct Bot {
-    /// Bot ID，同时也是应用 ID（安装斜杠命令时用到）。
+    /// Bot ID. Also the application ID (used when installing slash commands).
     pub bot_id: BotId,
-    /// 名称。
+    /// Name.
     pub name: String,
-    /// TeamGaGa 短 ID。
+    /// TeamGaGa short ID.
     #[serde(default)]
     pub username: Option<String>,
-    /// 权限值（位掩码）。
+    /// Permission value (a bit mask).
     #[serde(deserialize_with = "u64_from_string_or_number")]
     pub permissions: u64,
-    /// 类型：0 工具、1 游戏、2 影音。
+    /// Type: 0 tool, 1 game, 2 media.
     #[serde(rename = "type", default)]
     pub bot_type: i8,
-    /// 头像。
+    /// Avatar.
     #[serde(default)]
     pub avatar: Option<String>,
-    /// 接收消息范围：0 私聊 + @，1 全量。
+    /// Which messages to receive: 0 direct messages plus mentions, 1 everything.
     #[serde(default)]
     pub privacy_mode: i8,
-    /// 创建时间（Unix 秒）。
+    /// Creation time (Unix seconds).
     #[serde(default)]
     pub created_at: i64,
-    /// 服务条款链接。
+    /// Terms of service URL.
     #[serde(default)]
     pub terms_of_service: Option<String>,
-    /// 隐私政策链接。
+    /// Privacy policy URL.
     #[serde(default)]
     pub privacy_policy: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
-// 社区、频道、身份组
+// Community, channel, and role
 // ---------------------------------------------------------------------------
 
-/// 社区基本信息。
+/// Basic community information.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[non_exhaustive]
 pub struct Community {
-    /// 社区 ID。
+    /// Community ID.
     pub community_id: CommunityId,
-    /// 社区主。
+    /// Community owner.
     pub owner_id: UserId,
-    /// 名称。
+    /// Name.
     pub name: String,
-    /// 图标。
+    /// Icon.
     #[serde(default)]
     pub icon: String,
-    /// 横幅图。
+    /// Banner image.
     #[serde(default)]
     pub banner_image: Option<String>,
-    /// 简介。
+    /// Description.
     #[serde(default)]
     pub description: String,
-    /// 是否私密社区。
+    /// Whether this is a private community.
     #[serde(default)]
     pub private: bool,
-    /// Bot 在该社区的昵称。
+    /// The bot's nickname in this community.
     #[serde(default)]
     pub nickname: Option<String>,
 }
 
-/// 频道类型。保留原始数值，常用取值见关联常量。
+/// Channel type. The raw number is kept. Common values are the associated constants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ChannelType(pub i8);
 
 impl ChannelType {
-    /// 文字频道。
+    /// Text channel.
     pub const TEXT: Self = Self(0);
-    /// 链接频道。
+    /// Link channel.
     pub const LINK: Self = Self(13);
-    /// 分类。
+    /// Category.
     pub const CATEGORY: Self = Self(i8::MAX);
 }
 
-/// 频道。
+/// A channel.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[non_exhaustive]
 pub struct Channel {
-    /// 频道 ID。
+    /// Channel ID.
     pub channel_id: ChannelId,
-    /// 所属社区。
+    /// The community it belongs to.
     pub community_id: CommunityId,
-    /// 所属分类。分类也是一种频道；不在任何分类下时为 0。
+    /// The category it belongs to. A category is also a channel. 0 means it is not under any category.
     pub parent_id: ChannelId,
-    /// 名称。
+    /// Name.
     pub name: String,
-    /// 排序位置。
+    /// Sort position.
     #[serde(default)]
     pub position: i32,
-    /// 频道类型。
+    /// Channel type.
     #[serde(rename = "type")]
     pub channel_type: ChannelType,
-    /// 描述。
+    /// Description.
     #[serde(default)]
     pub description: String,
-    /// 是否私密频道。
+    /// Whether this is a private channel.
     #[serde(default)]
     pub private: Option<bool>,
-    /// 链接频道的跳转链接。
+    /// Destination link of a link channel.
     #[serde(default)]
     pub link: Option<String>,
 }
 
-/// 身份组。
+/// A role.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[non_exhaustive]
 pub struct Role {
-    /// 所属社区。
+    /// The community it belongs to.
     pub community_id: CommunityId,
-    /// 身份组 ID。
+    /// Role ID.
     pub role_id: RoleId,
-    /// 名称。
+    /// Name.
     pub name: String,
-    /// 颜色（RGB）。
+    /// Color (RGB).
     #[serde(default)]
     pub color: u32,
-    /// 是否在成员列表单独展示。
+    /// Whether it is shown separately in the member list.
     #[serde(default)]
     pub visible: bool,
-    /// 身份组类型。
+    /// Role type.
     #[serde(rename = "type", default)]
     pub role_type: i8,
-    /// 是否可被提及。
+    /// Whether it can be mentioned.
     #[serde(default)]
     pub mentionable: bool,
-    /// 权限值（位掩码）。
+    /// Permission value (a bit mask).
     #[serde(deserialize_with = "u64_from_string_or_number")]
     pub permissions: u64,
-    /// 排序位置。
+    /// Sort position.
     #[serde(default)]
     pub position: i32,
 }
 
-/// 用户。来自用户信息、社区成员列表、身份组成员列表。
+/// A user. Comes from a user profile, the community member list, or a role member list.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[non_exhaustive]
 pub struct User {
-    /// 用户 ID。
+    /// User ID.
     pub user_id: UserId,
-    /// 用户名。
+    /// Username.
     pub username: String,
-    /// 个人昵称。
+    /// Personal nickname.
     pub nickname: String,
-    /// 头像。
+    /// Avatar.
     #[serde(default)]
     pub avatar: Option<String>,
-    /// **账号注册时间**（Unix 秒），不是入群时间。入群时间见 `community_joined_at`。
+    /// **Account registration time** (Unix seconds), not the time the user joined the community. Join time is `community_joined_at`.
     #[serde(rename = "joined_at", default)]
     pub registered_at: Option<i64>,
-    /// 在社区内拥有的身份组。
+    /// Roles the user holds in the community.
     #[serde(default)]
     pub role_ids: Option<Vec<RoleId>>,
-    /// 社区昵称。
+    /// Community nickname.
     #[serde(default)]
     pub community_nickname: Option<String>,
-    /// 入群时间（Unix 秒）。只有带社区查询、且该用户是社区成员时才有。
+    /// Time the user joined the community (Unix seconds). Present only when the query includes a community and the user is a member.
     #[serde(default)]
     pub community_joined_at: Option<i64>,
-    /// 是否是 Bot。
+    /// Whether this is a bot.
     #[serde(rename = "bot", default, deserialize_with = "bool_from_flag")]
     pub is_bot: Option<bool>,
 }
 
-/// 邀请码状态。
+/// Invite-code state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum InviteCodeState {
-    /// 有效。
+    /// Valid.
     Valid,
-    /// 已过期或次数用完。
+    /// Expired, or its use count is exhausted.
     Expired,
-    /// 无效：不存在、已被刷新替换、暂停邀请，或不是本 Bot 所在社区的码。
+    /// Invalid: it does not exist, it was replaced by a refresh, invites are paused, or it is not a code for a community this bot is in.
     Invalid,
-    /// SDK 不认识的状态，保留原始值。
+    /// A state the SDK does not recognize. The raw value is kept.
     Unknown(String),
 }
 
@@ -202,96 +202,96 @@ impl<'de> Deserialize<'de> for InviteCodeState {
     }
 }
 
-/// 邀请码查询结果。
+/// Result of looking up an invite code.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[non_exhaustive]
 pub struct InviteCodeStatus {
-    /// 状态。
+    /// State.
     pub status: InviteCodeState,
-    /// 邀请码所属社区。
+    /// The community the invite code belongs to.
     #[serde(default)]
     pub community_id: Option<CommunityId>,
-    /// 邀请人。
+    /// The inviter.
     #[serde(default)]
     pub inviter_id: Option<UserId>,
-    /// 过期时间（Unix 秒）。永久有效时为 `None`。
+    /// Expiry time (Unix seconds). `None` when it never expires.
     #[serde(default)]
     pub expires_at: Option<i64>,
 }
 
 // ---------------------------------------------------------------------------
-// 消息
+// Messages
 // ---------------------------------------------------------------------------
 
-/// 消息类型。保留原始数值，常用取值见关联常量。
+/// Message type. The raw number is kept. Common values are the associated constants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct MessageType(pub i8);
 
 impl MessageType {
-    /// 文本消息（缺省）。
+    /// Text message (the default).
     pub const TEXT: Self = Self(0);
-    /// 富文本消息，正文为 JSON 字符串。Markdown 消息发出后也是这个类型。
+    /// Rich-text message. The body is a JSON string. A Markdown message is this type after it is sent.
     pub const RICH_TEXT: Self = Self(7);
-    /// 签到消息。
+    /// Check-in message.
     pub const SIGN_IN: Self = Self(15);
-    /// 活动任务卡片，正文为卡片 JSON。
+    /// Activity-task card. The body is the card JSON.
     pub const ACTIVITY_TASK: Self = Self(18);
 }
 
-/// 按 ID 查询到的频道消息。撤回、删除的消息不会返回。
+/// A channel message looked up by ID. Retracted and deleted messages are not returned.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[non_exhaustive]
 pub struct ChannelMessage {
-    /// 消息 ID。
+    /// Message ID.
     pub message_id: MessageId,
-    /// 所在频道。
+    /// The channel it is in.
     pub channel_id: ChannelId,
-    /// 所在社区。私聊消息为 `None`。
+    /// The community it is in. `None` for a direct message.
     #[serde(default)]
     pub community_id: Option<CommunityId>,
-    /// 发送者。
+    /// The sender.
     pub author_id: UserId,
-    /// 消息类型。
+    /// Message type.
     #[serde(rename = "type")]
     pub message_type: MessageType,
-    /// 正文。富文本消息为 JSON 字符串。
+    /// The body. A JSON string for a rich-text message.
     #[serde(default)]
     pub content: String,
-    /// 是否被编辑过。
+    /// Whether it has been edited.
     #[serde(default)]
     pub is_updated: bool,
 }
 
-/// 消息附件。
+/// A message attachment.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Attachment {
-    /// 文件名。
+    /// File name.
     pub filename: String,
-    /// 文件地址。
+    /// File URL.
     pub url: String,
-    /// 文件大小（字节）。
+    /// File size, in bytes.
     pub size: u32,
-    /// MIME 类型。
+    /// MIME type.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_type: Option<String>,
-    /// 图片、视频宽度。
+    /// Width of an image or video.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub width: Option<u32>,
-    /// 图片、视频高度。
+    /// Height of an image or video.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub height: Option<u32>,
-    /// 缩略图地址。
+    /// Thumbnail URL.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thumbnail: Option<String>,
-    /// 音视频时长（秒）。
+    /// Duration of audio or video, in seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub duration_secs: Option<f32>,
 }
 
 impl Attachment {
-    /// 创建附件，可选字段用链式方法设置。
+    /// Create an attachment. Set optional fields with the chain methods.
     pub fn new(filename: impl Into<String>, url: impl Into<String>, size: u32) -> Self {
         Self {
             filename: filename.into(),
@@ -305,26 +305,26 @@ impl Attachment {
         }
     }
 
-    /// MIME 类型。
+    /// MIME type.
     pub fn content_type(mut self, value: impl Into<String>) -> Self {
         self.content_type = Some(value.into());
         self
     }
 
-    /// 宽高。
+    /// Width and height.
     pub fn dimensions(mut self, width: u32, height: u32) -> Self {
         self.width = Some(width);
         self.height = Some(height);
         self
     }
 
-    /// 缩略图地址。
+    /// Thumbnail URL.
     pub fn thumbnail(mut self, value: impl Into<String>) -> Self {
         self.thumbnail = Some(value.into());
         self
     }
 
-    /// 音视频时长（秒）。
+    /// Duration of audio or video, in seconds.
     pub fn duration_secs(mut self, value: f32) -> Self {
         self.duration_secs = Some(value);
         self
@@ -332,21 +332,21 @@ impl Attachment {
 }
 
 // ---------------------------------------------------------------------------
-// 用户卡片
+// User cards
 // ---------------------------------------------------------------------------
 
-/// 用户卡片：展示在用户资料上的第三方信息，每个用户在每个社区最多 5 张。
+/// A user card: third-party information shown on a user's profile. At most 5 per user per community.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct UserCard {
-    /// 主信息。
+    /// Primary information.
     pub primary: UserCardPrimary,
-    /// 附加信息行。
+    /// Extra information lines.
     pub secondary: Vec<UserCardLine>,
 }
 
 impl UserCard {
-    /// 创建卡片，`upper` 为主信息的第一行。
+    /// Create a card. `upper` is the first line of the primary information.
     pub fn new(upper: impl Into<String>) -> Self {
         Self {
             primary: UserCardPrimary {
@@ -358,19 +358,19 @@ impl UserCard {
         }
     }
 
-    /// 主信息的第二行。
+    /// The second line of the primary information.
     pub fn lower(mut self, lower: impl Into<String>) -> Self {
         self.primary.lower = Some(lower.into());
         self
     }
 
-    /// 主信息的图片。
+    /// The image on the primary information.
     pub fn image(mut self, image: UserCardImage) -> Self {
         self.primary.image = Some(image);
         self
     }
 
-    /// 追加一行附加信息。
+    /// Append one extra information line.
     pub fn secondary(mut self, upper: impl Into<String>, lower: impl Into<String>) -> Self {
         self.secondary.push(UserCardLine {
             upper: upper.into(),
@@ -380,50 +380,50 @@ impl UserCard {
     }
 }
 
-/// 用户卡片的主信息。
+/// Primary information on a user card.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct UserCardPrimary {
-    /// 第一行。
+    /// First line.
     pub upper: String,
-    /// 第二行。
+    /// Second line.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lower: Option<String>,
-    /// 图片。
+    /// Image.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image: Option<UserCardImage>,
 }
 
-/// 用户卡片的附加信息行。
+/// An extra information line on a user card.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct UserCardLine {
-    /// 上行。
+    /// Upper line.
     pub upper: String,
-    /// 下行。
+    /// Lower line.
     pub lower: String,
 }
 
-/// 用户卡片图片。
+/// An image on a user card.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct UserCardImage {
-    /// 文件名。
+    /// File name.
     pub file_name: String,
-    /// 大小（字节）。
+    /// Size, in bytes.
     pub size: u64,
-    /// 地址。
+    /// URL.
     pub url: String,
-    /// 宽度。
+    /// Width.
     pub width: u64,
-    /// 高度。
+    /// Height.
     pub height: u64,
-    /// MIME 类型。
+    /// MIME type.
     pub content_type: String,
 }
 
 impl UserCardImage {
-    /// 创建卡片图片。
+    /// Create a card image.
     pub fn new(
         url: impl Into<String>,
         file_name: impl Into<String>,
@@ -444,18 +444,18 @@ impl UserCardImage {
 }
 
 // ---------------------------------------------------------------------------
-// 斜杠命令
+// Slash commands
 // ---------------------------------------------------------------------------
 
-/// 命令的交互类型。
+/// How a command interacts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CommandType {
-    /// 打开小程序。
+    /// Open a mini program.
     MiniProgram,
-    /// 打开 H5 页面。
+    /// Open an H5 page.
     H5,
-    /// 命令调用：用户触发后 Bot 通过推送连接收到 `InteractionCreate` 事件。
+    /// An application command: when a user runs it, the bot receives an `InteractionCreate` event on the push connection.
     ApplicationCommand,
 }
 
@@ -469,18 +469,18 @@ impl CommandType {
     }
 }
 
-/// 命令的可见范围。
+/// Who can see the command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum VisibleLevel {
-    /// 全部可见（缺省）。
+    /// Visible to everyone (the default).
     #[default]
     All,
-    /// 私聊可见。
+    /// Visible in direct messages.
     DirectMessage,
-    /// 社区管理员可见。
+    /// Visible to community managers.
     CommunityManager,
-    /// 社区可见。
+    /// Visible in the community.
     Community,
 }
 
@@ -495,14 +495,14 @@ impl VisibleLevel {
     }
 }
 
-/// 命令的展示位置。
+/// Where the command is displayed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum DisplayMode {
-    /// 显示在命令集中（缺省）。
+    /// Shown in the command list (the default).
     #[default]
     Normal,
-    /// 展示在应用客态页面上。
+    /// Shown on the app's public profile page.
     Commonly,
 }
 
@@ -515,15 +515,15 @@ impl DisplayMode {
     }
 }
 
-/// 命令选项的取值类型。
+/// The value type of a command option.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CommandOptionType {
-    /// 字符串。
+    /// A string.
     String,
-    /// 整数。
+    /// An integer.
     Integer,
-    /// 布尔。
+    /// A boolean.
     Boolean,
 }
 
@@ -537,14 +537,14 @@ impl CommandOptionType {
     }
 }
 
-/// 命令选项的预设值。
+/// A preset value for a command option.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum CommandOptionValue {
-    /// 字符串。
+    /// A string.
     String(String),
-    /// 整数。
+    /// An integer.
     Integer(i64),
-    /// 布尔。
+    /// A boolean.
     Boolean(bool),
 }
 
@@ -591,7 +591,7 @@ impl From<bool> for CommandOptionValue {
     }
 }
 
-/// 命令选项。
+/// A command option.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CommandOption {
     name: String,
@@ -602,7 +602,7 @@ pub struct CommandOption {
 }
 
 impl CommandOption {
-    /// 创建选项。
+    /// Create an option.
     pub fn new(name: impl Into<String>, option_type: CommandOptionType) -> Self {
         Self {
             name: name.into(),
@@ -613,19 +613,19 @@ impl CommandOption {
         }
     }
 
-    /// 描述。
+    /// Description.
     pub fn description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
 
-    /// 是否必填，缺省为 `false`。
+    /// Whether it is required. Defaults to `false`.
     pub fn required(mut self, required: bool) -> Self {
         self.required = required;
         self
     }
 
-    /// 追加一个预设值。预设值的类型必须与选项类型一致。
+    /// Append a preset value. The value's type must match the option type.
     pub fn choice(mut self, name: impl Into<String>, value: impl Into<CommandOptionValue>) -> Self {
         self.choices.push((name.into(), value.into()));
         self
@@ -649,13 +649,13 @@ impl CommandOption {
     }
 }
 
-/// 斜杠命令的定义，用于安装和修改命令。
+/// A slash-command definition, used to install and update commands.
 ///
 /// ```
 /// use teamgaga_bot::model::{Command, CommandOption, CommandOptionType, CommandType};
 ///
 /// let command = Command::new("roll", CommandType::ApplicationCommand)
-///     .description("掷骰子")
+///     .description("Roll a die")
 ///     .option(CommandOption::new("sides", CommandOptionType::Integer).required(true));
 /// ```
 #[derive(Debug, Clone, PartialEq)]
@@ -672,7 +672,7 @@ pub struct Command {
 }
 
 impl Command {
-    /// 创建命令。命令名在同一个 Bot 内必须唯一。
+    /// Create a command. The name must be unique within one bot.
     pub fn new(name: impl Into<String>, command_type: CommandType) -> Self {
         Self {
             command_id: None,
@@ -687,49 +687,49 @@ impl Command {
         }
     }
 
-    /// 已有命令的 ID。安装命令时带上 ID 表示保留原命令，不带表示新增。
+    /// ID of an existing command. Including it when installing keeps that command; omitting it creates a new one.
     pub fn command_id(mut self, id: impl Into<CommandId>) -> Self {
         self.command_id = Some(id.into());
         self
     }
 
-    /// 简介。
+    /// Description.
     pub fn description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
 
-    /// 可见范围，缺省为全部可见。
+    /// Who can see it. Defaults to everyone.
     pub fn visible_level(mut self, level: VisibleLevel) -> Self {
         self.visible_level = level;
         self
     }
 
-    /// 展示位置。
+    /// Where it is displayed.
     pub fn display_mode(mut self, mode: DisplayMode) -> Self {
         self.display_mode = Some(mode);
         self
     }
 
-    /// 置顶时间戳（Unix 秒），用于排序。
+    /// Pin timestamp (Unix seconds), used for sorting.
     pub fn pin(mut self, timestamp: i64) -> Self {
         self.pin = Some(timestamp);
         self
     }
 
-    /// 命令内容，例如小程序、H5 的访问链接。结构由命令类型决定。
+    /// Command content, for example the URL of a mini program or an H5 page. The shape depends on the command type.
     pub fn content(mut self, content: serde_json::Value) -> Self {
         self.content = Some(content);
         self
     }
 
-    /// 追加一个选项。只有 [`CommandType::ApplicationCommand`] 可以带选项。
+    /// Append an option. Only [`CommandType::ApplicationCommand`] may have options.
     pub fn option(mut self, option: CommandOption) -> Self {
         self.options.push(option);
         self
     }
 
-    /// 本地校验，规则与服务端一致。
+    /// Local validation. The rules match the server.
     pub(crate) fn validate(&self) -> Result<(), String> {
         if self.name.trim().is_empty() {
             return Err("command name must not be empty".to_string());
@@ -782,7 +782,7 @@ impl Command {
 }
 
 // ---------------------------------------------------------------------------
-// serde 辅助
+// serde helpers
 // ---------------------------------------------------------------------------
 
 pub(crate) fn u64_from_string_or_number<'de, D: Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
@@ -795,7 +795,7 @@ pub(crate) fn u64_from_string_or_number<'de, D: Deserializer<'de>>(d: D) -> Resu
     }
     match Raw::deserialize(d)? {
         Raw::Number(v) => Ok(v),
-        // 权限值以 i64 存储，最高位被置上时会是负数，按位转换
+        // Permission values are stored as i64. When the high bit is set the number is negative; convert it bitwise.
         Raw::Signed(v) => Ok(v as u64),
         Raw::String(s) => s
             .parse::<u64>()

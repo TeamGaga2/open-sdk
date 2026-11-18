@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# 读取 smoke.env，对真实环境跑一遍冒烟测试。用法：scripts/smoke.sh [env 文件]
+# Load smoke.env and run the smoke test against a real environment.
+# Usage: scripts/smoke.sh [env file]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 env_file="${1:-smoke.env}"
 if [[ ! -f "$env_file" ]]; then
-  echo "缺少 $env_file，先执行：cp smoke.env.example $env_file 并填写" >&2
+  echo "missing $env_file; run: cp smoke.env.example $env_file and fill it in" >&2
   exit 1
 fi
 set -a

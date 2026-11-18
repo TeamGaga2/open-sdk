@@ -1,31 +1,31 @@
-//! 客户端配置。
+//! Client configuration.
 
 use std::fmt;
 use std::time::Duration;
 
-/// 缺省服务地址：生产环境。
+/// Default service URL: production.
 ///
-/// 必须带 `/api` 前缀，网关只转发这个路径下的请求。
+/// It must include the `/api` prefix. The gateway only forwards requests under that path.
 pub const DEFAULT_BASE_URL: &str = "https://open.teamgaga.com/api";
 
-/// 缺省请求超时。
+/// Default request timeout.
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// 缺省连接超时。
+/// Default connect timeout.
 pub const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// 读取 Bot Token 的环境变量。
+/// Environment variable that holds the Bot Token.
 pub const ENV_TOKEN: &str = "TGG_BOT_TOKEN";
 
-/// 读取服务地址的环境变量。
+/// Environment variable that holds the service URL.
 pub const ENV_BASE_URL: &str = "TGG_BASE_URL";
 
-/// Bot Token。`Debug` 输出会隐藏内容，Token 不会出现在日志里。
+/// A Bot Token. `Debug` output hides the value, so the token never appears in logs.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Token(String);
 
 impl Token {
-    /// 包装一个 Token。传入的值可以带或不带 `Bot ` 前缀。
+    /// Wrap a token. The value may or may not include the `Bot ` prefix.
     pub fn new(token: impl Into<String>) -> Self {
         let token = token.into();
         let token = token.trim();
@@ -54,7 +54,8 @@ impl<T: Into<String>> From<T> for Token {
     }
 }
 
-/// 客户端配置。用 [`Config::builder`] 构造，或用 [`Config::from_env`] 从环境变量读取。
+/// Client configuration. Build it with [`Config::builder`], or read it from the
+/// environment with [`Config::from_env`].
 #[derive(Debug, Clone)]
 pub struct Config {
     pub(crate) token: Token,
@@ -64,12 +65,13 @@ pub struct Config {
 }
 
 impl Config {
-    /// 创建配置构造器。
+    /// Create a configuration builder.
     pub fn builder() -> ConfigBuilder {
         ConfigBuilder::default()
     }
 
-    /// 从环境变量读取配置：`TGG_BOT_TOKEN` 必填，`TGG_BASE_URL` 未设置时使用缺省生产地址。
+    /// Read configuration from the environment. `TGG_BOT_TOKEN` is required.
+    /// If `TGG_BASE_URL` is unset, the default production URL is used.
     pub fn from_env() -> Result<Self, ConfigError> {
         let token = std::env::var(ENV_TOKEN).map_err(|_| ConfigError::MissingToken)?;
         let mut builder = Self::builder().token(token);
@@ -81,18 +83,18 @@ impl Config {
         builder.build()
     }
 
-    /// 服务地址。
+    /// The service URL.
     pub fn base_url(&self) -> &str {
         &self.base_url
     }
 
-    /// 请求超时。
+    /// The request timeout.
     pub fn timeout(&self) -> Duration {
         self.timeout
     }
 }
 
-/// [`Config`] 的构造器。
+/// Builder for [`Config`].
 #[derive(Debug, Default, Clone)]
 pub struct ConfigBuilder {
     token: Option<Token>,
@@ -102,34 +104,35 @@ pub struct ConfigBuilder {
 }
 
 impl ConfigBuilder {
-    /// Bot Token，必填。
+    /// Bot Token. Required.
     pub fn token(mut self, token: impl Into<Token>) -> Self {
         self.token = Some(token.into());
         self
     }
 
-    /// 服务地址，缺省为 [`DEFAULT_BASE_URL`]。
+    /// Service URL. Defaults to [`DEFAULT_BASE_URL`].
     ///
-    /// 连测试环境或私有部署时设置。**地址必须带 `/api` 前缀**，例如
-    /// `https://example.com/api`，否则网关不会转发请求。
+    /// Set this when talking to a test environment or a private deployment.
+    /// **The URL must include the `/api` prefix**, for example `https://example.com/api`.
+    /// Otherwise the gateway will not forward the request.
     pub fn base_url(mut self, base_url: impl Into<String>) -> Self {
         self.base_url = Some(base_url.into());
         self
     }
 
-    /// 单个请求的整体超时，缺省为 [`DEFAULT_TIMEOUT`]。
+    /// Overall timeout for a single request. Defaults to [`DEFAULT_TIMEOUT`].
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = Some(timeout);
         self
     }
 
-    /// 建立连接的超时，缺省为 [`DEFAULT_CONNECT_TIMEOUT`]。
+    /// Timeout for establishing a connection. Defaults to [`DEFAULT_CONNECT_TIMEOUT`].
     pub fn connect_timeout(mut self, timeout: Duration) -> Self {
         self.connect_timeout = Some(timeout);
         self
     }
 
-    /// 构造配置。
+    /// Build the configuration.
     pub fn build(self) -> Result<Config, ConfigError> {
         let token = self.token.ok_or(ConfigError::MissingToken)?;
         if token.is_empty() {
@@ -159,17 +162,17 @@ impl ConfigBuilder {
     }
 }
 
-/// 配置错误。
+/// A configuration error.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ConfigError {
-    /// 没有提供 Bot Token。
+    /// No Bot Token was provided.
     #[error("bot token is missing (set it explicitly or via `TGG_BOT_TOKEN`)")]
     MissingToken,
-    /// 服务地址不是 http(s) 地址。
+    /// The service URL is not an http(s) URL.
     #[error("base_url must start with http:// or https://, got `{0}`")]
     InvalidBaseUrl(String),
-    /// 创建 HTTP 客户端失败。
+    /// Creating the HTTP client failed.
     #[error("failed to build http client: {0}")]
     HttpClient(String),
 }

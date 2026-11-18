@@ -1,8 +1,10 @@
-//! 各类 ID 的独立类型。
+//! Distinct types for each kind of ID.
 //!
-//! 每种 ID 一个类型，编译期就能拦住「把频道 ID 传成消息 ID」这类错误。
-//! 内部是 `u64`，与服务端交互时序列化为字符串（雪花 ID 超出 JavaScript 安全整数范围），
-//! 反序列化时同时接受字符串和数字。
+//! One type per ID, so mistakes like passing a channel ID where a message ID is required
+//! are caught at compile time.
+//! The inner value is a `u64`. It is serialized as a string when talking to the server
+//! (snowflake IDs exceed JavaScript's safe integer range), and deserialization accepts
+//! both strings and numbers.
 
 use std::fmt;
 use std::str::FromStr;
@@ -17,12 +19,12 @@ macro_rules! define_id {
         pub struct $name(u64);
 
         impl $name {
-            /// 由原始数值构造。
+            /// Build from the raw numeric value.
             pub const fn new(value: u64) -> Self {
                 Self(value)
             }
 
-            /// 原始数值。
+            /// The raw numeric value.
             pub const fn get(self) -> u64 {
                 self.0
             }
@@ -69,31 +71,31 @@ macro_rules! define_id {
 }
 
 define_id!(
-    /// Bot ID，与应用 ID 相同。
+    /// Bot ID. Same as the application ID.
     BotId
 );
 define_id!(
-    /// 社区 ID。
+    /// Community ID.
     CommunityId
 );
 define_id!(
-    /// 频道 ID。分类也是一种频道，分类 ID 同样用这个类型。
+    /// Channel ID. A category is also a channel, so a category ID uses this type too.
     ChannelId
 );
 define_id!(
-    /// 消息 ID。
+    /// Message ID.
     MessageId
 );
 define_id!(
-    /// 用户 ID。
+    /// User ID.
     UserId
 );
 define_id!(
-    /// 身份组 ID。
+    /// Role ID.
     RoleId
 );
 define_id!(
-    /// 斜杠命令 ID。
+    /// Slash command ID.
     CommandId
 );
 
