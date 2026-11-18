@@ -261,13 +261,13 @@ These are current platform behaviors. The SDK already handles them on the client
 
 ## License
 
-No open-source license has been approved yet. This repository does not include a `LICENSE` file, and `Cargo.toml` sets `publish = false`.
+Proprietary. Copyright belongs to the company and all rights are reserved; see [`LICENSE`](LICENSE). An open-source license is pending company approval, so `Cargo.toml` sets `publish = false`.
 
-Until the company approves a license:
+Until a license is approved:
 
 - Use the crate only inside the company.
 - Depend on it by git from the company GitLab, and pin a release tag.
 - Do not publish it to crates.io.
 - Do not copy or redistribute it outside the company.
 
-After approval, this section, `Cargo.toml`, and a `LICENSE` file will name the license. Naming the license does not change the API.
+If an open-source license is approved, this section, `Cargo.toml`, and `LICENSE` will be updated to name it. Changing the license does not change the API.

@@ -7,8 +7,9 @@ readme = "README.md"
 repository = "https://git.teamgaga.com/teamgaga/server/teamgaga-bot"
 keywords = ["teamgaga", "bot", "sdk"]
 categories = ["api-bindings", "asynchronous"]
-# No open-source license yet. publish stays false until the company approves one.
-# Until then, use it only inside the company, as a git dependency.
+# Proprietary: see LICENSE. An open-source license is pending company approval;
+# publish stays false until then. Use it only inside the company, as a git dependency.
+license-file = "LICENSE"
 publish = false
 
 [dependencies]
