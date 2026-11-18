@@ -7,9 +7,8 @@ readme = "README.md"
 repository = "https://git.teamgaga.com/teamgaga/server/teamgaga-bot"
 keywords = ["teamgaga", "bot", "sdk"]
 categories = ["api-bindings", "asynchronous"]
-# Proprietary: see LICENSE. An open-source license is pending company approval;
-# publish stays false until then. Use it only inside the company, as a git dependency.
-license-file = "LICENSE"
+license = "MIT"
+# Not published to crates.io yet; depend on it by git from the company GitLab.
 publish = false
 
 [dependencies]

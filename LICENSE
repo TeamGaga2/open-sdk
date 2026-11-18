@@ -1,40 +1,21 @@
-Copyright (c) 2026 <COMPANY LEGAL NAME>. All rights reserved.
+MIT License
 
-PROPRIETARY AND CONFIDENTIAL
+Copyright (c) teamgaga
 
-This software and its source code, documentation, and examples (the "Software")
-are the proprietary property of <COMPANY LEGAL NAME> (the "Company").
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-1. Only employees and authorized contractors of the Company may use, copy, and
-   modify the Software, and only for the Company's internal business purposes.
-2. You may not distribute, publish, sublicense, sell, or otherwise make the
-   Software available to anyone outside the Company, in source or binary form,
-   including by publishing it to crates.io or any other public registry or
-   repository.
-3. No license or right is granted by implication, estoppel, or otherwise,
-   except as expressly stated above.
-4. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-   IMPLIED. IN NO EVENT SHALL THE COMPANY BE LIABLE FOR ANY CLAIM, DAMAGES, OR
-   OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-This notice is provided in English and Chinese. If the two versions differ,
-the Chinese version prevails.
-
---------------------------------------------------------------------------------
-
-版权所有 (c) 2026 <COMPANY LEGAL NAME>。保留所有权利。
-
-专有及保密软件
-
-本软件及其源代码、文档和示例（以下简称"本软件"）为 <COMPANY LEGAL NAME>
-（以下简称"公司"）的专有财产。
-
-1. 仅公司员工及经授权的外包人员可以使用、复制和修改本软件，且仅限用于公司
-   内部业务。
-2. 不得以源代码或二进制形式向公司以外的任何人分发、发布、再许可、出售或以其他
-   方式提供本软件，包括发布到 crates.io 或任何其他公开的包仓库或代码仓库。
-3. 除上文明确规定外，不以默示、禁止反言或其他任何方式授予任何许可或权利。
-4. 本软件按"现状"提供，不附带任何明示或默示的担保。在任何情况下，公司均不对因
-   使用本软件而产生的任何索赔、损害或其他责任承担责任。
-
-本声明以中英文两种文字提供，两种文本如有不一致，以中文文本为准。
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -261,13 +261,6 @@ scripts/smoke.sh                 # 输出每个接口的 PASS / FAIL / SKIP
 
 ## 许可证
 
-专有许可。版权归公司所有，保留所有权利，详见 [`LICENSE`](LICENSE)。开源许可证尚待公司审批，因此 `Cargo.toml` 里设置了 `publish = false`。
+采用 [MIT 许可证](LICENSE)。
 
-审批通过之前：
-
-- 只在公司内部使用。
-- 通过公司 GitLab 以 git 依赖引用，并固定到发布标签。
-- 不要发布到 crates.io。
-- 不要复制或分发到公司外部。
-
-如果开源许可证获批，本节、`Cargo.toml` 和 `LICENSE` 会改为写明该许可证。更换许可证不会改变 API。
+目前尚未发布到 crates.io（`Cargo.toml` 里设置了 `publish = false`），请按[快速上手](#快速上手)的方式通过公司 GitLab 以 git 依赖引用。
