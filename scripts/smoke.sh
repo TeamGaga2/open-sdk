@@ -1,15 +1,30 @@
 #!/usr/bin/env bash
-# Load smoke.env and run the smoke test against a real environment.
-# Usage: scripts/smoke.sh [env file]
+# Load smoke.env and run one SDK's smoke test against a real environment.
+# Usage: scripts/smoke.sh <rust|python> [env file]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-env_file="${1:-smoke.env}"
+lang="${1:-}"
+env_file="${2:-smoke.env}"
+[[ "$env_file" = /* ]] || env_file="$(pwd)/$env_file"
+if [[ "$lang" != "rust" && "$lang" != "python" ]]; then
+  echo "usage: scripts/smoke.sh <rust|python> [env file]" >&2
+  exit 2
+fi
 if [[ ! -f "$env_file" ]]; then
-  echo "missing $env_file; run: cp smoke.env.example $env_file and fill it in" >&2
+  echo "missing $env_file; run: cp smoke.env.example smoke.env and fill it in" >&2
   exit 1
 fi
 set -a
 # shellcheck disable=SC1090
 source "$env_file"
 set +a
-RUST_LOG="${RUST_LOG:-warn}" exec cargo run --quiet --example smoke
+case "$lang" in
+  rust)
+    cd rust
+    RUST_LOG="${RUST_LOG:-warn}" exec cargo run --quiet --example smoke
+    ;;
+  python)
+    cd python
+    exec uv run --quiet python examples/smoke.py
+    ;;
+esac

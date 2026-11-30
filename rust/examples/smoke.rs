@@ -1,4 +1,4 @@
-//! Call every API against a real environment. Parameters are in `smoke.env.example`. Run it with `scripts/smoke.sh`.
+//! Call every API against a real environment. Parameters are in `smoke.env.example`. Run it with `scripts/smoke.sh rust`.
 //!
 //! Each step prints PASS / FAIL / SKIP, then a summary. The exit code is 1 when any step fails.
 //! A "reachable" step only checks routing, auth, and parsing: success or that API's own service

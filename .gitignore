@@ -1,3 +1,17 @@
-/target
+# Rust
+/rust/target
+
+# Python
+__pycache__/
+*.py[cod]
+/python/.venv/
+/python/dist/
+/python/build/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local credentials for the smoke tests
 smoke.env
 smoke.*.env
