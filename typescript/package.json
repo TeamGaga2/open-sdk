@@ -1,0 +1,59 @@
+{
+  "name": "@teamgaga/bot",
+  "version": "0.1.0",
+  "description": "Typed async client and push connection for the TeamGaGa open-platform Bot APIs",
+  "license": "MIT",
+  "keywords": [
+    "teamgaga",
+    "bot",
+    "sdk"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git",
+    "directory": "typescript"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "README.zh-CN.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "registry": "https://git.teamgaga.com/api/v4/projects/teamgaga%2Fserver%2Fteamgaga-bot/packages/npm/"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.18.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

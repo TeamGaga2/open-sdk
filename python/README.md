@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A Python Bot SDK for the TeamGaGa open platform. It maps each **Bot API** to an async method you can call directly, and receives messages and events in real time over a **push connection**. All you need is a Bot Token. A [Rust SDK](../rust) with the same behavior lives in the same repository.
+A Python Bot SDK for the TeamGaGa open platform. It maps each **Bot API** to an async method you can call directly, and receives messages and events in real time over a **push connection**. All you need is a Bot Token. A [Rust SDK](../rust) and a [TypeScript SDK](../typescript) with the same behavior live in the same repository.
 
 - Python 3.10+, async only, built on httpx and websockets
 - One `Client` holds one HTTP connection pool; share it across tasks
@@ -240,7 +240,7 @@ cp smoke.env.example smoke.env   # fill in the token and the community, channel,
 scripts/smoke.sh python          # prints PASS / FAIL / SKIP for each API
 ```
 
-`smoke.env` lives at the repository root, is shared with the Rust SDK, and is ignored by `.gitignore`. Steps that leave a trace (creating a link channel, replacing installed commands) are skipped by default.
+`smoke.env` lives at the repository root, is shared with the Rust and TypeScript SDKs, and is ignored by `.gitignore`. Steps that leave a trace (creating a link channel, replacing installed commands) are skipped by default.
 
 ## Development
 

@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-TeamGaGa 开放平台的 Rust Bot SDK。它把平台的 **Bot 接口**逐个映射为可以直接调用的方法，并通过**推送连接**实时接收消息和事件。只需一个 Bot Token。同一仓库里还有行为一致的 [Python SDK](../python)。
+TeamGaGa 开放平台的 Rust Bot SDK。它把平台的 **Bot 接口**逐个映射为可以直接调用的方法，并通过**推送连接**实时接收消息和事件。只需一个 Bot Token。同一仓库里还有行为一致的 [Python SDK](../python) 和 [TypeScript SDK](../typescript)。
 
 - 只提供 async 接口，基于 tokio 与 reqwest，TLS 使用 rustls
 - 一个 `Client` 内部持有一个 HTTP 连接池，可 `clone` 共享
@@ -237,7 +237,7 @@ cp smoke.env.example smoke.env   # 填写 Token 和测试用的社区、频道�
 scripts/smoke.sh rust            # 输出每个接口的 PASS / FAIL / SKIP
 ```
 
-`smoke.env` 放在仓库根目录，与 Python SDK 共用，已被 `.gitignore` 忽略。会留下痕迹的步骤（建链接频道、覆盖安装命令）默认不执行。
+`smoke.env` 放在仓库根目录，与 Python、TypeScript SDK 共用，已被 `.gitignore` 忽略。会留下痕迹的步骤（建链接频道、覆盖安装命令）默认不执行。
 
 ## 不包含的内容
 

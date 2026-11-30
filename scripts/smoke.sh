@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Load smoke.env and run one SDK's smoke test against a real environment.
-# Usage: scripts/smoke.sh <rust|python> [env file]
+# Usage: scripts/smoke.sh <rust|python|typescript> [env file]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 lang="${1:-}"
 env_file="${2:-smoke.env}"
 [[ "$env_file" = /* ]] || env_file="$(pwd)/$env_file"
-if [[ "$lang" != "rust" && "$lang" != "python" ]]; then
-  echo "usage: scripts/smoke.sh <rust|python> [env file]" >&2
+if [[ "$lang" != "rust" && "$lang" != "python" && "$lang" != "typescript" ]]; then
+  echo "usage: scripts/smoke.sh <rust|python|typescript> [env file]" >&2
   exit 2
 fi
 if [[ ! -f "$env_file" ]]; then
@@ -26,5 +26,10 @@ case "$lang" in
   python)
     cd python
     exec uv run --quiet python examples/smoke.py
+    ;;
+  typescript)
+    cd typescript
+    [[ -d node_modules ]] || npm install --silent
+    exec npx --no-install tsx examples/smoke.ts
     ;;
 esac

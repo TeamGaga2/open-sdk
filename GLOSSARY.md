@@ -1,9 +1,9 @@
 # Glossary / 术语表
 
-Canonical terms for the Rust and Python SDKs, with the Chinese wording used in every `README.zh-CN.md`.
+Canonical terms for the Rust, Python, and TypeScript SDKs, with the Chinese wording used in every `README.zh-CN.md`.
 Use these exact terms in code comments, docs, and all READMEs.
 
-Rust 与 Python 两个 SDK 的标准术语及其在中文文档中的固定译法。写注释、文档和所有 README 时统一使用这里的说法。
+Rust、Python、TypeScript 三个 SDK 的标准术语及其在中文文档中的固定译法。写注释、文档和所有 README 时统一使用这里的说法。
 
 | English | 中文 | Meaning |
 |---|---|---|

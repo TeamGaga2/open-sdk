@@ -12,6 +12,11 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
+# TypeScript
+/typescript/node_modules/
+/typescript/dist/
+*.tsbuildinfo
+
 # Local credentials for the smoke tests
 smoke.env
 smoke.*.env
