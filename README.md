@@ -21,6 +21,7 @@ All three SDKs cover the same Bot APIs and behave the same way: the same local v
 ├── typescript/         TypeScript package (package.json, src, test, examples)
 ├── scripts/smoke.sh    Run one SDK's smoke test against a real environment
 ├── smoke.env.example   Smoke-test settings shared by every SDK
+├── docs/adr/           Decisions that are hard to reverse, and why they were made
 ├── GLOSSARY.md         Canonical terms for code, docs, and every README
 └── LICENSE
 ```

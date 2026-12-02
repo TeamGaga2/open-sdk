@@ -127,6 +127,45 @@ impl fmt::Display for BuildError {
 
 impl StdError for BuildError {}
 
+/// Why an image could not be turned into an attachment.
+///
+/// Returned by [`Attachment::from_image_bytes`](crate::model::Attachment::from_image_bytes)
+/// and [`Client::attachment_from_url`](crate::Client::attachment_from_url).
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum ImageError {
+    /// The URL cannot be parsed, or its scheme is not `http` or `https`.
+    #[error("invalid image url: {0}")]
+    InvalidUrl(String),
+
+    /// The image is larger than 5 MB.
+    #[error("image is larger than 5 MB")]
+    TooLarge,
+
+    /// The bytes are not a JPEG, PNG, or WebP image.
+    #[error("only JPEG, PNG, and WebP images are supported")]
+    UnsupportedFormat,
+
+    /// The image is damaged and cannot be decoded.
+    #[error("failed to decode image")]
+    Decode(#[source] BoxError),
+
+    /// The download timed out.
+    #[error("image download timed out")]
+    Timeout,
+
+    /// A network error while downloading.
+    #[error("network error while downloading image")]
+    Network(#[source] BoxError),
+
+    /// The server hosting the image returned a non-success HTTP status.
+    #[error("image download returned http status {status}")]
+    Http {
+        /// The HTTP status code.
+        status: u16,
+    },
+}
+
 /// Build an API error from a service code.
 pub(crate) trait ServiceError: Sized {
     fn from_code(code: i32, message: String) -> Self;

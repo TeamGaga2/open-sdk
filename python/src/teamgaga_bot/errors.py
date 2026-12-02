@@ -22,6 +22,8 @@ __all__ = [
     "BuildError",
     "DecodeError",
     "HttpStatusError",
+    "ImageError",
+    "ImageErrorKind",
     "NetworkError",
     "RateLimitedError",
     "RequestTimeoutError",
@@ -181,6 +183,17 @@ class ServiceErrorKind(str, Enum):
     """One side of the direct message has blocked the other."""
     NO_SHARED_COMMUNITY = "no_shared_community"
     """The two sides of the direct message share no community."""
+    INVALID_IMAGE = "invalid_image"
+    """The server did not accept the file: it is not a JPEG, PNG, or WebP image, or it is larger
+    than 5 MB."""
+    IMAGE_REJECTED = "image_rejected"
+    """The image did not pass content review and was not stored."""
+    DAILY_LIMIT_EXCEEDED = "daily_limit_exceeded"
+    """The bot has used up its image uploads for today. Try again tomorrow."""
+    CIRCLE_NOT_FOUND = "circle_not_found"
+    """The channel does not exist or is not a circle."""
+    CONTENT_REJECTED = "content_rejected"
+    """The title or body of the post did not pass content review."""
     NOT_DELIVERED = "not_delivered"
     """The server reported success but returned no message ID, so the message was not sent.
 
@@ -211,3 +224,58 @@ class ServiceError(SdkError):
         """The service code returned by the server. ``None`` for errors the SDK produced locally."""
         self.message = message
         """The message returned by the server."""
+
+
+class ImageErrorKind(str, Enum):
+    """Why an image could not be turned into an attachment."""
+
+    INVALID_URL = "invalid_url"
+    """The URL cannot be parsed, or its scheme is not ``http`` or ``https``."""
+    TOO_LARGE = "too_large"
+    """The image is larger than 5 MB."""
+    UNSUPPORTED_FORMAT = "unsupported_format"
+    """The bytes are not a JPEG, PNG, or WebP image."""
+    DECODE = "decode"
+    """The image is damaged and cannot be decoded. The cause is ``__cause__``."""
+    TIMEOUT = "timeout"
+    """The download timed out."""
+    NETWORK = "network"
+    """A network error while downloading. The cause is ``__cause__``."""
+    HTTP = "http"
+    """The server hosting the image returned a non-success HTTP status."""
+
+
+_IMAGE_MESSAGES = {
+    ImageErrorKind.TOO_LARGE: "image is larger than 5 MB",
+    ImageErrorKind.UNSUPPORTED_FORMAT: "only JPEG, PNG, and WebP images are supported",
+    ImageErrorKind.TIMEOUT: "image download timed out",
+}
+
+
+class ImageError(Exception):
+    """An image could not be turned into an attachment.
+
+    Raised by :meth:`Attachment.from_image_bytes <teamgaga_bot.models.Attachment.from_image_bytes>`
+    and :meth:`Client.attachment_from_url <teamgaga_bot.client.Client.attachment_from_url>`.
+    It is not an :class:`SdkError`: no Bot API call is involved.
+    """
+
+    def __init__(
+        self, kind: ImageErrorKind, detail: str = "", *, status: int | None = None
+    ) -> None:
+        if kind is ImageErrorKind.INVALID_URL:
+            text = f"invalid image url: {detail}"
+        elif kind is ImageErrorKind.DECODE:
+            text = f"failed to decode image: {detail}" if detail else "failed to decode image"
+        elif kind is ImageErrorKind.NETWORK:
+            text = "network error while downloading image"
+            text = f"{text}: {detail}" if detail else text
+        elif kind is ImageErrorKind.HTTP:
+            text = f"image download returned http status {status}"
+        else:
+            text = _IMAGE_MESSAGES[kind]
+        super().__init__(text)
+        self.kind = kind
+        """Why it failed."""
+        self.status = status
+        """The HTTP status of a failed download. ``None`` for every other kind."""

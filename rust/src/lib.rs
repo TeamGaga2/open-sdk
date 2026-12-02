@@ -36,6 +36,7 @@ mod client;
 mod config;
 mod error;
 mod id;
+mod imaging;
 pub mod model;
 pub mod operation;
 pub mod push;
@@ -45,5 +46,7 @@ pub use config::{
     Config, ConfigBuilder, ConfigError, Token, DEFAULT_BASE_URL, DEFAULT_CONNECT_TIMEOUT,
     DEFAULT_TIMEOUT, ENV_BASE_URL, ENV_TOKEN,
 };
-pub use error::{BoxError, BuildError, SdkError};
-pub use id::{BotId, ChannelId, CommandId, CommunityId, MessageId, RoleId, UserId};
+pub use error::{BoxError, BuildError, ImageError, SdkError};
+pub use id::{
+    BotId, ChannelId, CommandId, CommunityId, MessageId, PostId, RoleId, TopicId, UserId,
+};

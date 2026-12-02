@@ -4,7 +4,7 @@
 
 TeamGaGa 开放平台的 TypeScript Bot SDK。它把平台的 **Bot 接口**逐个映射为可以直接调用的 async 方法，并通过**推送连接**实时接收消息和事件。只需一个 Bot Token。同一仓库里还有行为一致的 [Rust SDK](../rust) 和 [Python SDK](../python)。
 
-- 要求 Node.js 22+，ESM，基于全局 `fetch` 与 [`ws`](https://github.com/websockets/ws)
+- 要求 Node.js 22+，ESM，基于全局 `fetch` 与 [`ws`](https://github.com/websockets/ws)，图片处理用 [`sharp`](https://sharp.pixelplumbing.com)
 - 整个程序共用一个 `Client`，随处调用
 - 每个接口一个方法，参数一律用一个对象按名字传
 - 完整类型标注；ID 是字符串，每种 ID 有独立的品牌类型（branded type）
@@ -101,7 +101,7 @@ console.log(sent.messageId);
 
 - 参数按名字传，两个 ID 不会因为位置写反而传错。
 - 参数取值非法时，返回的 promise 以 `BuildError` 拒绝，**不会发出请求**。消息长度、命令数量、卡槽格式、链接格式等规则都在本地校验。长度按 Unicode 字符计算（与服务端一致），不是 UTF-16 码元。
-- 平台 ID 是 64 位整数，超出 JavaScript 的安全整数范围，所以 **SDK 返回的 ID 一律是字符串**。`ChannelId`、`MessageId`、`UserId`、`CommunityId`、`RoleId`、`BotId`、`CommandId` 都是品牌字符串类型，类型检查器能拦住把一种 ID 当作另一种用。方法接受纯数字字符串、`bigint`，或安全整数范围内的 `number`。
+- 平台 ID 是 64 位整数，超出 JavaScript 的安全整数范围，所以 **SDK 返回的 ID 一律是字符串**。`ChannelId`、`MessageId`、`UserId`、`CommunityId`、`RoleId`、`BotId`、`CommandId`、`PostId`、`TopicId` 都是品牌字符串类型，类型检查器能拦住把一种 ID 当作另一种用。方法接受纯数字字符串、`bigint`，或安全整数范围内的 `number`。
 - 权限位（`Bot.permissions`、`Role.permissions`）是 `bigint`。即使服务端把 ID 当 JSON 数字发来，解析响应时也不会丢精度。
 
 ### 接口一览
@@ -114,6 +114,8 @@ console.log(sent.messageId);
 | 频道 | `listChannels`、`createLinkChannel`、`updateLinkChannel` |
 | 消息 | `sendMessage`、`sendMarkdownMessage`、`batchSendMessage`、`getMessage`、`editMessage`、`retractMessage`、`setReaction`、`setMessageSlots` |
 | 用户 | `getUser`、`setUserCard`、`deleteUserCard` |
+| 图片 | `uploadImage`、`attachmentFromUrl` |
+| 圈子 | `listTopics`、`createPost` |
 | 斜杠命令 | `installCommands`、`updateCommand`、`deleteCommand` |
 | 推送 | `push` |
 
@@ -138,6 +140,36 @@ console.log(sent.messageId);
 - 身份组成员列表每页最多 50 条；带关键词搜索时分页参数无效，固定返回前 20 条。
 
 完整写法见 [`examples/list_members.ts`](examples/list_members.ts)。
+
+### 发布带图动态
+
+动态发在圈子里，必须有标题、正文和**封面**。先上传图片，再用上传结果的 `bestUrl` 和手里的图片字节生成附件，最后发布：
+
+```ts
+import { readFile } from "node:fs/promises";
+import { attachmentFromImageBytes } from "@teamgaga/bot";
+
+const bytes = await readFile("cat.png");
+const uploaded = await client.uploadImage({ image: bytes });
+const image = await attachmentFromImageBytes(uploaded.bestUrl, bytes);
+const post = await client.createPost({
+  circleId: "123",
+  title: "你好",
+  content: "第一条动态",
+  cover: image,
+  attachments: [image],
+});
+console.log(post.postId);
+```
+
+- 圈子 ID 就是圈子频道的 ID，所以 `circleId` 传 `ChannelId`。`listTopics` 返回圈子的话题，把其中一个作为 `topicId` 传入，动态就归到这个话题下。
+- 封面不会自动加入附件。想让同一张图也出现在动态正文里，请把它同时放进 `attachments`。
+- `attachmentFromImageBytes` 会算出大小、MIME 类型、宽高和模糊哈希。`client.attachmentFromUrl(url)` 针对已经托管在别处的图片做同样的事，只是要先下载。两者失败时都以 `ImageError` 拒绝，`kind` 标明原因。
+- 只接受 JPEG、PNG、WebP（按文件头识别），单张不超过 5MB。这些在发出请求前本地校验。
+- 平台会审核每一张上传的图片，没过审时以 kind 为 `ImageRejected` 的错误失败。
+- 每个 Bot 每天默认可上传 10 张。超出后 `uploadImage` 以 kind 为 `DailyLimitExceeded` 的错误失败（业务码 1012）。它是 `ServiceError`，不是 429 的 `RateLimitedError`。
+- **`attachmentFromUrl` 会请求你传入的任意地址**。不要把不可信用户给的 URL 直接传进去，先确认它指向哪里。下载时不会把 Bot Token 发给对方主机，超过 5MB 或达到 `Client` 的请求超时就中止。
+- `sharp` 是必选依赖，带有平台相关的原生二进制，所以 SDK 只能跑在 Node.js 上，并且要在部署的目标平台上（或针对它）执行 `npm install`。
 
 ## 错误处理
 
@@ -174,6 +206,7 @@ try {
 | `HttpStatusError` | 非预期的 HTTP 状态码 | 5xx 是 |
 | `DecodeError` | 响应无法解析 | 否 |
 | `ServiceError` | 接口自己的业务错误 | 视情况 |
+| `ImageError` | 图片无法转成附件 | 超时、网络错误、5xx 是 |
 
 - 每个方法的文档注释列出了它可能返回的 `ServiceErrorKind`。**SDK 不认识的业务码 `kind` 为 `null`**，保留原始的 `code`，服务端的提示在 `serverMessage`。
 - 以后可能补充新的 kind，判断 `kind` 时请保留兜底分支。
@@ -238,11 +271,13 @@ scripts/smoke.sh typescript      # 输出每个接口的 PASS / FAIL / SKIP
 
 `smoke.env` 放在仓库根目录，与 Rust、Python SDK 共用，已被 `.gitignore` 忽略。会留下痕迹的步骤（建链接频道、覆盖安装命令）默认不执行。
 
+圈子相关的步骤只在设置了 `TGG_CIRCLE_ID` 时执行：`listTopics` 总是执行，`uploadImage` 和 `createPost` 还需要 `TGG_SMOKE_CIRCLE=1`。开启后每跑一次消耗 1 次当日上传额度，并发布一条标题为 `sdk-smoke` 的动态。动态没有删除接口，需手动删除。
+
 ## 开发
 
 ```sh
 cd typescript
-npm install             # 开发工具：TypeScript、Vitest、Biome、tsx
+npm install             # sharp，以及开发工具：TypeScript、Vitest、Biome、tsx
 npm test                # 单元测试，不需要网络
 npm run lint            # Biome 代码检查与格式检查
 npm run typecheck       # 对 src、测试和示例做严格类型检查

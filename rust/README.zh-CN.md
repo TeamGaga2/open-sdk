@@ -15,7 +15,7 @@ TeamGaGa 开放平台的 Rust Bot SDK。它把平台的 **Bot 接口**逐个映�
 
 ```toml
 [dependencies]
-teamgaga-bot = { git = "https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git", tag = "v0.1.0" }
+teamgaga-bot = { git = "https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git", tag = "v0.2.0" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -115,7 +115,7 @@ println!("{}", sent.message_id);
 ```
 
 - 必填参数缺失或取值非法时，`send()` 直接返回 `SdkError::Build`，**不会发出请求**。消息长度、命令数量、卡槽格式、链接格式等规则都在本地校验。
-- 频道、消息、用户、社区、身份组等 ID 各有独立类型（`ChannelId`、`MessageId`、`UserId`、`CommunityId`、`RoleId`、`BotId`、`CommandId`），编译期就能拦住传错 ID。它们都实现了 `From<u64>` 和 `FromStr`。
+- 频道、消息、用户、社区、身份组等 ID 各有独立类型（`ChannelId`、`MessageId`、`UserId`、`CommunityId`、`RoleId`、`BotId`、`CommandId`、`PostId`、`TopicId`），编译期就能拦住传错 ID。它们都实现了 `From<u64>` 和 `FromStr`。
 
 ### 接口一览
 
@@ -128,6 +128,8 @@ println!("{}", sent.message_id);
 | 消息 | `send_message`、`send_markdown_message`、`batch_send_message`、`get_message`、`edit_message`、`retract_message`、`set_reaction`、`set_message_slots` |
 | 用户 | `get_user`、`set_user_card`、`delete_user_card` |
 | 斜杠命令 | `install_commands`、`update_command`、`delete_command` |
+| 图片 | `upload_image`、`attachment_from_url` |
+| 圈子 | `list_topics`、`create_post` |
 | 推送 | `push` |
 
 几个容易踩的点：
@@ -137,6 +139,38 @@ println!("{}", sent.message_id);
 - `install_commands` 是**覆盖式**的：本次传入的命令集合会替换 Bot 现有的全部命令，最多 25 个。命令接口需要 `bot_id`，可以从 `get_me` 拿到。
 - `User::registered_at` 是**账号注册时间**，不是入群时间；入群时间是 `community_joined_at`，只在带社区查询且用户是成员时才有。
 - Markdown 方言对齐 Discord：加粗只认 `**文字**`，`__文字__` 是下划线；单个换行即换行；暂不支持提及用户与身份组。
+
+### 在圈子里发布动态
+
+圈子是存放动态的频道，所以它的 ID 就是 `ChannelId`。一条动态需要标题、正文和**封面**。封面和附件都是 `Attachment`，里面带着图片的大小、宽高和模糊哈希：
+
+```rust
+use teamgaga_bot::model::Attachment;
+use teamgaga_bot::ChannelId;
+
+let bytes = std::fs::read("cover.jpg")?;
+let uploaded = client.upload_image().image(bytes.clone()).send().await?;
+let picture = Attachment::from_image_bytes(uploaded.best_url(), &bytes)?;
+
+let post = client
+    .create_post()
+    .circle_id(ChannelId::new(123))
+    .title("本周更新")
+    .content("这一周的变化")
+    .cover(picture.clone())
+    .attachment(picture)
+    .send()
+    .await?;
+println!("{}", post.post_id);
+```
+
+- `Attachment::from_image_bytes(url, &bytes)` 用手里已有的字节算出元数据。`client.attachment_from_url(url)` 会先把图片下载下来，适合图片已经在线上的情况。两者失败时都返回 `ImageError`，并且都要解码整张图片，所以 `image` crate 是必选依赖。
+- 图片只支持 JPEG、PNG、WebP，最大 5 MB。上传和两个附件辅助方法都受这个限制。
+- 平台会审核每一张上传的图片。未通过审核的图片返回 `UploadImageError::ImageRejected`，不会被保存。
+- **每个 Bot 每天默认只能上传 10 张图片。** 超出后 `upload_image` 返回 `UploadImageError::DailyLimitExceeded`（业务码 1012），不是 `RateLimited`。当天重试没有用。
+- `attachment_from_url` 会请求你传入的任何地址，请求里不带 Bot Token。不要把不可信用户给的 URL 不加检查就传进来。
+- 封面不会自动加入附件。想让同一张图也出现在动态正文里，要像上面那样两处都传。
+- `list_topics` 返回圈子的话题列表，把其中一个传给 `.topic_id()` 就能把动态归到该话题下。
 
 ### 分页
 
@@ -237,7 +271,7 @@ cp smoke.env.example smoke.env   # 填写 Token 和测试用的社区、频道�
 scripts/smoke.sh rust            # 输出每个接口的 PASS / FAIL / SKIP
 ```
 
-`smoke.env` 放在仓库根目录，与 Python、TypeScript SDK 共用，已被 `.gitignore` 忽略。会留下痕迹的步骤（建链接频道、覆盖安装命令）默认不执行。
+`smoke.env` 放在仓库根目录，与 Python、TypeScript SDK 共用，已被 `.gitignore` 忽略。会留下痕迹的步骤（建链接频道、覆盖安装命令、上传图片并发布动态）默认不执行。设置 `TGG_CIRCLE_ID` 会列出该圈子的话题；再设 `TGG_SMOKE_CIRCLE=1` 才会在该圈子上传一张图片并发布一条动态。动态无法通过接口删除，每跑一次还会用掉当天的一次图片上传额度。
 
 ## 不包含的内容
 

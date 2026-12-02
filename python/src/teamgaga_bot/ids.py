@@ -10,7 +10,17 @@ from __future__ import annotations
 
 from typing import NewType
 
-__all__ = ["BotId", "ChannelId", "CommandId", "CommunityId", "MessageId", "RoleId", "UserId"]
+__all__ = [
+    "BotId",
+    "ChannelId",
+    "CommandId",
+    "CommunityId",
+    "MessageId",
+    "PostId",
+    "RoleId",
+    "TopicId",
+    "UserId",
+]
 
 BotId = NewType("BotId", int)
 """Bot ID. Same as the application ID."""
@@ -19,7 +29,8 @@ CommunityId = NewType("CommunityId", int)
 """Community ID."""
 
 ChannelId = NewType("ChannelId", int)
-"""Channel ID. A category is also a channel, so a category ID uses this type too."""
+"""Channel ID. A category is also a channel, so a category ID uses this type too.
+A circle ID is also a channel ID."""
 
 MessageId = NewType("MessageId", int)
 """Message ID."""
@@ -32,3 +43,9 @@ RoleId = NewType("RoleId", int)
 
 CommandId = NewType("CommandId", int)
 """Slash command ID."""
+
+PostId = NewType("PostId", int)
+"""Post ID."""
+
+TopicId = NewType("TopicId", int)
+"""Topic ID."""

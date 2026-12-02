@@ -2,7 +2,11 @@
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::id::{BotId, ChannelId, CommandId, CommunityId, MessageId, RoleId, UserId};
+use crate::error::ImageError;
+use crate::id::{
+    BotId, ChannelId, CommandId, CommunityId, MessageId, PostId, RoleId, TopicId, UserId,
+};
+use crate::imaging;
 
 // ---------------------------------------------------------------------------
 // Bot
@@ -263,7 +267,11 @@ pub struct ChannelMessage {
     pub is_updated: bool,
 }
 
-/// A message attachment.
+/// An attachment on a message or a post.
+///
+/// For an image, build it with [`Attachment::from_image_bytes`] or
+/// [`Client::attachment_from_url`](crate::Client::attachment_from_url), which fill in the
+/// size, MIME type, dimensions, and blur hash.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Attachment {
@@ -288,6 +296,9 @@ pub struct Attachment {
     /// Duration of audio or video, in seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub duration_secs: Option<f32>,
+    /// Blur hash of an image: a blurred preview shown while the image loads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blur_hash: Option<String>,
 }
 
 impl Attachment {
@@ -302,7 +313,33 @@ impl Attachment {
             height: None,
             thumbnail: None,
             duration_secs: None,
+            blur_hash: None,
         }
+    }
+
+    /// Build an attachment for an image whose bytes you already have, such as one you just
+    /// uploaded with [`Client::upload_image`](crate::Client::upload_image).
+    ///
+    /// `url` is where the image is hosted. It is not downloaded. The size, MIME type,
+    /// dimensions, and blur hash are computed from `bytes`. The file name is the last path
+    /// segment of `url`, or `image.<ext>` when the URL has none.
+    ///
+    /// Only JPEG, PNG, and WebP are supported, up to 5 MB. This decodes the whole image, so
+    /// in async code call it from `tokio::task::spawn_blocking` when the image is large.
+    pub fn from_image_bytes(url: impl Into<String>, bytes: &[u8]) -> Result<Self, ImageError> {
+        let url = url.into();
+        let info = imaging::inspect(bytes)?;
+        Ok(Self {
+            filename: imaging::filename_for(&url, info.format),
+            url,
+            size: bytes.len() as u32,
+            content_type: Some(info.format.content_type().to_string()),
+            width: Some(info.width),
+            height: Some(info.height),
+            thumbnail: None,
+            duration_secs: None,
+            blur_hash: Some(info.blur_hash),
+        })
     }
 
     /// MIME type.
@@ -329,6 +366,81 @@ impl Attachment {
         self.duration_secs = Some(value);
         self
     }
+
+    /// Blur hash of an image.
+    pub fn blur_hash(mut self, value: impl Into<String>) -> Self {
+        self.blur_hash = Some(value.into());
+        self
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Images, circles, and posts
+// ---------------------------------------------------------------------------
+
+/// An image stored by [`Client::upload_image`](crate::Client::upload_image).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[non_exhaustive]
+pub struct UploadedImage {
+    /// URL of the image at its origin storage.
+    pub url: String,
+    /// CDN URL of the image. Absent when the platform has no CDN configured.
+    #[serde(default)]
+    pub cloudfront_url: Option<String>,
+    /// Storage path of the image.
+    #[serde(default)]
+    pub path: String,
+    /// MD5 of the uploaded bytes, in lowercase hex.
+    #[serde(default)]
+    pub md5: String,
+}
+
+impl UploadedImage {
+    /// The URL to put in an attachment: the CDN URL when there is one, otherwise `url`.
+    pub fn best_url(&self) -> &str {
+        self.cloudfront_url
+            .as_deref()
+            .filter(|url| !url.is_empty())
+            .unwrap_or(&self.url)
+    }
+}
+
+/// A topic in a circle.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[non_exhaustive]
+pub struct Topic {
+    /// Topic ID.
+    pub topic_id: TopicId,
+    /// Name.
+    #[serde(default)]
+    pub name: String,
+    /// Number of posts filed under the topic.
+    #[serde(default)]
+    pub post_number: i32,
+    /// Total views of those posts.
+    #[serde(default)]
+    pub post_pv_number: i32,
+    /// Total likes of those posts.
+    #[serde(default)]
+    pub post_like_number: i32,
+    /// Sort position within the circle.
+    #[serde(default)]
+    pub position: i32,
+}
+
+/// A newly published post.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[non_exhaustive]
+pub struct CreatedPost {
+    /// ID of the new post.
+    pub post_id: PostId,
+    /// The community the circle belongs to.
+    pub community_id: CommunityId,
+    /// The circle. A circle ID is a channel ID.
+    pub channel_id: ChannelId,
+    /// The topic the post was filed under.
+    #[serde(default)]
+    pub topic_id: Option<TopicId>,
 }
 
 // ---------------------------------------------------------------------------

@@ -7,8 +7,9 @@ from dataclasses import dataclass, field
 from enum import Enum, IntEnum
 from typing import Any, TypeAlias
 
+from . import _imaging
 from . import _parse as p
-from .ids import BotId, ChannelId, CommunityId, MessageId, RoleId, UserId
+from .ids import BotId, ChannelId, CommunityId, MessageId, PostId, RoleId, TopicId, UserId
 
 __all__ = [
     "Attachment",
@@ -24,12 +25,15 @@ __all__ = [
     "CommandType",
     "Community",
     "CreatedChannel",
+    "CreatedPost",
     "DisplayMode",
     "InviteCodeState",
     "InviteCodeStatus",
     "MessageType",
     "Role",
     "SentMessage",
+    "Topic",
+    "UploadedImage",
     "User",
     "UserCard",
     "UserCardImage",
@@ -403,7 +407,12 @@ class BatchSendResult:
 
 @dataclass(frozen=True)
 class Attachment:
-    """A message attachment."""
+    """An attachment on a message or a post.
+
+    For an image, build it with :meth:`from_image_bytes` or
+    :meth:`Client.attachment_from_url <teamgaga_bot.client.Client.attachment_from_url>`, which
+    fill in the size, MIME type, dimensions, and blur hash.
+    """
 
     filename: str
     """File name."""
@@ -421,10 +430,38 @@ class Attachment:
     """Thumbnail URL."""
     duration_secs: float | None = None
     """Duration of audio or video, in seconds."""
+    blur_hash: str | None = None
+    """Blur hash of an image: a blurred preview shown while the image loads."""
+
+    @classmethod
+    def from_image_bytes(cls, url: str, data: bytes) -> Attachment:
+        """Build an attachment for an image whose bytes you already have, such as one you just
+        uploaded with :meth:`Client.upload_image <teamgaga_bot.client.Client.upload_image>`.
+
+        ``url`` is where the image is hosted. It is not downloaded. The size, MIME type,
+        dimensions, and blur hash are computed from ``data``. The file name is the last path
+        segment of ``url``, or ``image.<ext>`` when the URL has none.
+
+        Only JPEG, PNG, and WebP are supported, up to 5 MB. This decodes the whole image, so in
+        async code call it through ``asyncio.to_thread`` when the image is large.
+
+        Raises:
+            ImageError: The image is too large, not a supported format, or damaged.
+        """
+        info = _imaging.inspect(data)
+        return cls(
+            filename=_imaging.filename_for(url, info.format),
+            url=url,
+            size=len(data),
+            content_type=info.format.content_type,
+            width=info.width,
+            height=info.height,
+            blur_hash=info.blur_hash,
+        )
 
     def to_json(self) -> dict[str, Any]:
         body: dict[str, Any] = {"filename": self.filename, "url": self.url, "size": self.size}
-        for key in ("content_type", "width", "height", "thumbnail", "duration_secs"):
+        for key in ("content_type", "width", "height", "thumbnail", "duration_secs", "blur_hash"):
             value = getattr(self, key)
             if value is not None:
                 body[key] = value
@@ -442,6 +479,95 @@ class Attachment:
             height=p.optional(d, "height", p.int_value),
             thumbnail=p.optional(d, "thumbnail", p.str_value),
             duration_secs=p.optional(d, "duration_secs", p.float_value),
+            blur_hash=p.optional(d, "blur_hash", p.str_value),
+        )
+
+
+# ---------------------------------------------------------------------------
+# Images, circles, and posts
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class UploadedImage:
+    """An image stored by :meth:`Client.upload_image <teamgaga_bot.client.Client.upload_image>`."""
+
+    url: str
+    """URL of the image at its origin storage."""
+    cloudfront_url: str | None = None
+    """CDN URL of the image. ``None`` when the platform has no CDN configured."""
+    path: str = ""
+    """Storage path of the image."""
+    md5: str = ""
+    """MD5 of the uploaded bytes, in lowercase hex."""
+
+    @property
+    def best_url(self) -> str:
+        """The URL to put in an attachment: the CDN URL when there is one, otherwise ``url``."""
+        return self.cloudfront_url or self.url
+
+    @classmethod
+    def from_json(cls, raw: Any) -> UploadedImage:
+        d = p.as_dict(raw, "uploaded image")
+        return cls(
+            url=p.required(d, "url", p.str_value),
+            cloudfront_url=p.optional(d, "cloudfront_url", p.str_value),
+            path=p.default(d, "path", p.str_value, ""),
+            md5=p.default(d, "md5", p.str_value, ""),
+        )
+
+
+@dataclass(frozen=True)
+class Topic:
+    """A topic in a circle."""
+
+    topic_id: TopicId
+    """Topic ID."""
+    name: str = ""
+    """Name."""
+    post_number: int = 0
+    """Number of posts filed under the topic."""
+    post_pv_number: int = 0
+    """Total views of those posts."""
+    post_like_number: int = 0
+    """Total likes of those posts."""
+    position: int = 0
+    """Sort position within the circle."""
+
+    @classmethod
+    def from_json(cls, raw: Any) -> Topic:
+        d = p.as_dict(raw, "topic")
+        return cls(
+            topic_id=p.required(d, "topic_id", _id),
+            name=p.default(d, "name", p.str_value, ""),
+            post_number=p.default(d, "post_number", p.int_value, 0),
+            post_pv_number=p.default(d, "post_pv_number", p.int_value, 0),
+            post_like_number=p.default(d, "post_like_number", p.int_value, 0),
+            position=p.default(d, "position", p.int_value, 0),
+        )
+
+
+@dataclass(frozen=True)
+class CreatedPost:
+    """A newly published post."""
+
+    post_id: PostId
+    """ID of the new post."""
+    community_id: CommunityId
+    """The community the circle belongs to."""
+    channel_id: ChannelId
+    """The circle. A circle ID is a channel ID."""
+    topic_id: TopicId | None = None
+    """The topic the post was filed under."""
+
+    @classmethod
+    def from_json(cls, raw: Any) -> CreatedPost:
+        d = p.as_dict(raw, "post")
+        return cls(
+            post_id=p.required(d, "post_id", _id),
+            community_id=p.required(d, "community_id", _id),
+            channel_id=p.required(d, "channel_id", _id),
+            topic_id=_opt_id(d, "topic_id"),
         )
 
 

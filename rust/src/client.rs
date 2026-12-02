@@ -8,7 +8,8 @@ use serde::de::DeserializeOwned;
 use serde::Deserialize;
 
 use crate::config::{Config, ConfigError, Token};
-use crate::error::{truncate_body, SdkError, ServiceError};
+use crate::error::{truncate_body, ImageError, SdkError, ServiceError};
+use crate::imaging::MAX_IMAGE_BYTES;
 
 /// User-Agent sent on every request. The gateway WAF returns 403 for requests with no UA.
 pub(crate) const SDK_USER_AGENT: &str = concat!("teamgaga-bot/", env!("CARGO_PKG_VERSION"));
@@ -36,6 +37,8 @@ pub struct Client {
 #[derive(Debug)]
 struct Inner {
     http: reqwest::Client,
+    /// Sends no Bot Token. Used to download images from arbitrary hosts.
+    plain_http: reqwest::Client,
     config: Config,
 }
 
@@ -66,8 +69,21 @@ impl Client {
             .build()
             .map_err(|err| ConfigError::HttpClient(err.to_string()))?;
 
+        // A second client without the Authorization header, so the Bot Token is never
+        // sent to the third-party hosts that images are downloaded from.
+        let plain_http = reqwest::Client::builder()
+            .user_agent(SDK_USER_AGENT)
+            .timeout(config.timeout)
+            .connect_timeout(config.connect_timeout)
+            .build()
+            .map_err(|err| ConfigError::HttpClient(err.to_string()))?;
+
         Ok(Self {
-            inner: Arc::new(Inner { http, config }),
+            inner: Arc::new(Inner {
+                http,
+                plain_http,
+                config,
+            }),
         })
     }
 
@@ -90,12 +106,65 @@ impl Client {
         if let Some(body) = &request.body {
             builder = builder.json(body);
         }
+        if let Some(file) = request.file {
+            let part = reqwest::multipart::Part::bytes(file.bytes)
+                .file_name(file.filename)
+                .mime_str(file.content_type)
+                .map_err(|err| SdkError::Network(Box::new(err)))?;
+            builder = builder.multipart(reqwest::multipart::Form::new().part("file", part));
+        }
 
         tracing::debug!(method = %request.method, path = %request.path, "teamgaga request");
         let response = builder.send().await.map_err(map_transport_error)?;
         let status = response.status();
         let bytes = response.bytes().await.map_err(map_transport_error)?;
         parse_response(status, &bytes)
+    }
+
+    /// Download an image from any `http` or `https` URL, without the Bot Token.
+    /// Stops as soon as the body exceeds the 5 MB limit.
+    pub(crate) async fn download_image(&self, url: &str) -> Result<Vec<u8>, ImageError> {
+        let parsed =
+            reqwest::Url::parse(url).map_err(|err| ImageError::InvalidUrl(err.to_string()))?;
+        if !matches!(parsed.scheme(), "http" | "https") {
+            return Err(ImageError::InvalidUrl(
+                "only http and https are supported".into(),
+            ));
+        }
+        let map_err = |err: reqwest::Error| {
+            if err.is_timeout() {
+                ImageError::Timeout
+            } else {
+                ImageError::Network(Box::new(err))
+            }
+        };
+
+        let mut response = self
+            .inner
+            .plain_http
+            .get(parsed)
+            .send()
+            .await
+            .map_err(map_err)?;
+        if !response.status().is_success() {
+            return Err(ImageError::Http {
+                status: response.status().as_u16(),
+            });
+        }
+        if response
+            .content_length()
+            .is_some_and(|len| len > MAX_IMAGE_BYTES as u64)
+        {
+            return Err(ImageError::TooLarge);
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(map_err)? {
+            if bytes.len() + chunk.len() > MAX_IMAGE_BYTES {
+                return Err(ImageError::TooLarge);
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        Ok(bytes)
     }
 }
 
@@ -106,6 +175,15 @@ pub(crate) struct ApiRequest {
     path: String,
     query: Vec<(&'static str, String)>,
     body: Option<serde_json::Value>,
+    file: Option<FilePart>,
+}
+
+/// The `file` field of a multipart upload.
+#[derive(Debug)]
+struct FilePart {
+    filename: String,
+    content_type: &'static str,
+    bytes: Vec<u8>,
 }
 
 impl ApiRequest {
@@ -115,6 +193,7 @@ impl ApiRequest {
             path: path.into(),
             query: Vec::new(),
             body: None,
+            file: None,
         }
     }
 
@@ -152,6 +231,21 @@ impl ApiRequest {
 
     pub(crate) fn json(mut self, body: serde_json::Value) -> Self {
         self.body = Some(body);
+        self
+    }
+
+    /// Send a multipart form with a single `file` field instead of a JSON body.
+    pub(crate) fn file(
+        mut self,
+        filename: String,
+        content_type: &'static str,
+        bytes: Vec<u8>,
+    ) -> Self {
+        self.file = Some(FilePart {
+            filename,
+            content_type,
+            bytes,
+        });
         self
     }
 }

@@ -98,6 +98,14 @@ define_id!(
     /// Slash command ID.
     CommandId
 );
+define_id!(
+    /// Post ID.
+    PostId
+);
+define_id!(
+    /// Topic ID.
+    TopicId
+);
 
 struct U64Visitor;
 

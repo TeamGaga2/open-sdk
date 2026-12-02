@@ -1,6 +1,6 @@
 [package]
 name = "teamgaga-bot"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Typed client and push connection for the TeamGaGa open-platform Bot APIs"
 readme = "README.md"
@@ -12,7 +12,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "http2"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls", "http2"] }
 tokio = { version = "1", features = ["rt", "time", "sync", "macros"] }
 tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
@@ -20,6 +20,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 tracing = "0.1"
+# Decodes images to compute attachment dimensions and blur hashes. See docs/adr/0001.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["full"] }

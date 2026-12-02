@@ -1,6 +1,6 @@
 {
   "name": "@teamgaga/bot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Typed async client and push connection for the TeamGaGa open-platform Bot APIs",
   "license": "MIT",
   "keywords": [
@@ -46,6 +46,7 @@
     "prepack": "npm run build"
   },
   "dependencies": {
+    "sharp": "^0.34.5",
     "ws": "^8.18.0"
   },
   "devDependencies": {

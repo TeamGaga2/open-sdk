@@ -4,7 +4,17 @@
  * @module
  */
 
-import type { BotId, ChannelId, CommunityId, IdLike, MessageId, RoleId, UserId } from "./ids.js";
+import type {
+  BotId,
+  ChannelId,
+  CommunityId,
+  IdLike,
+  MessageId,
+  PostId,
+  RoleId,
+  TopicId,
+  UserId,
+} from "./ids.js";
 import {
   asArray,
   asObject,
@@ -353,7 +363,12 @@ export interface BatchSendResult {
   readonly failedChannelIds: readonly ChannelId[];
 }
 
-/** A message attachment. */
+/**
+ * An attachment on a message or a post.
+ *
+ * For an image, build it with {@link attachmentFromImageBytes} or
+ * {@link Client.attachmentFromUrl}, which fill in the size, MIME type, dimensions, and blur hash.
+ */
 export interface Attachment {
   /** File name. */
   readonly filename: string;
@@ -371,6 +386,8 @@ export interface Attachment {
   readonly thumbnail?: string | undefined;
   /** Duration of audio or video, in seconds. */
   readonly durationSecs?: number | undefined;
+  /** Blur hash of an image: a blurred preview shown while the image loads. */
+  readonly blurHash?: string | undefined;
 }
 
 /** @internal */
@@ -381,6 +398,7 @@ export function attachmentToJson(a: Attachment): Record<string, unknown> {
   if (a.height !== undefined) body.height = a.height;
   if (a.thumbnail !== undefined) body.thumbnail = a.thumbnail;
   if (a.durationSecs !== undefined) body.duration_secs = a.durationSecs;
+  if (a.blurHash !== undefined) body.blur_hash = a.blurHash;
   return body;
 }
 
@@ -396,6 +414,91 @@ export function parseAttachment(raw: unknown): Attachment {
     height: optional(d, "height", intValue),
     thumbnail: optional(d, "thumbnail", strValue),
     durationSecs: optional(d, "duration_secs", floatValue),
+    blurHash: optional(d, "blur_hash", strValue),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Images, circles, and posts
+// ---------------------------------------------------------------------------
+
+/** An image stored by {@link Client.uploadImage}. */
+export interface UploadedImage {
+  /** URL of the image at its origin storage. */
+  readonly url: string;
+  /** CDN URL of the image. Absent when the platform has no CDN configured. */
+  readonly cloudfrontUrl?: string | undefined;
+  /** Storage path of the image. */
+  readonly path: string;
+  /** MD5 of the uploaded bytes, in lowercase hex. */
+  readonly md5: string;
+  /** The URL to put in an attachment: the CDN URL when there is one, otherwise `url`. */
+  readonly bestUrl: string;
+}
+
+/** @internal */
+export function parseUploadedImage(raw: unknown): UploadedImage {
+  const d = asObject(raw, "image");
+  const url = required(d, "url", strValue);
+  const cloudfrontUrl = optional(d, "cloudfront_url", strValue);
+  return {
+    url,
+    cloudfrontUrl,
+    path: withDefault(d, "path", strValue, ""),
+    md5: withDefault(d, "md5", strValue, ""),
+    bestUrl: cloudfrontUrl !== undefined && cloudfrontUrl !== "" ? cloudfrontUrl : url,
+  };
+}
+
+/** A topic in a circle. */
+export interface Topic {
+  /** Topic ID. */
+  readonly topicId: TopicId;
+  /** Name. */
+  readonly name: string;
+  /** Number of posts filed under the topic. */
+  readonly postNumber: number;
+  /** Total views of those posts. */
+  readonly postPvNumber: number;
+  /** Total likes of those posts. */
+  readonly postLikeNumber: number;
+  /** Sort position within the circle. */
+  readonly position: number;
+}
+
+/** @internal */
+export function parseTopic(raw: unknown): Topic {
+  const d = asObject(raw, "topic");
+  return {
+    topicId: required(d, "topic_id", idValue<TopicId>),
+    name: withDefault(d, "name", strValue, ""),
+    postNumber: withDefault(d, "post_number", intValue, 0),
+    postPvNumber: withDefault(d, "post_pv_number", intValue, 0),
+    postLikeNumber: withDefault(d, "post_like_number", intValue, 0),
+    position: withDefault(d, "position", intValue, 0),
+  };
+}
+
+/** A newly published post. */
+export interface CreatedPost {
+  /** ID of the new post. */
+  readonly postId: PostId;
+  /** The community the circle belongs to. */
+  readonly communityId: CommunityId;
+  /** The circle. A circle ID is a channel ID. */
+  readonly channelId: ChannelId;
+  /** The topic the post was filed under. */
+  readonly topicId?: TopicId | undefined;
+}
+
+/** @internal */
+export function parseCreatedPost(raw: unknown): CreatedPost {
+  const d = asObject(raw, "post");
+  return {
+    postId: required(d, "post_id", idValue<PostId>),
+    communityId: required(d, "community_id", idValue<CommunityId>),
+    channelId: required(d, "channel_id", idValue<ChannelId>),
+    topicId: optionalId<TopicId>(d, "topic_id"),
   };
 }
 
