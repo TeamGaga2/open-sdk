@@ -9,8 +9,9 @@ TeamGaGa 开放平台的 Bot SDK。每个 SDK 都把平台的 **Bot 接口**逐�
 | Rust | [`rust/`](rust) | git 依赖，标签 `v*` | [README](rust/README.zh-CN.md) |
 | Python | [`python/`](python) | 从 git `pip install`，标签 `python-v*` | [README](python/README.zh-CN.md) |
 | TypeScript | [`typescript/`](typescript) | 从 GitLab npm 仓库 `npm install @teamgaga/bot`，标签 `typescript-v*` | [README](typescript/README.zh-CN.md) |
+| Go | [`go/`](go) | `go get git.teamgaga.com/teamgaga/server/teamgaga-bot/go`，标签 `go-v*` | [README](go/README.zh-CN.md) |
 
-三个 SDK 覆盖相同的 Bot 接口，行为也一致：相同的本地校验、相同的业务码到错误的映射、相同的推送重连与空闲判定规则，都不自动重试。平台有变化时请几个 SDK 一起改。
+四个 SDK 覆盖相同的 Bot 接口，行为也一致：相同的本地校验、相同的业务码到错误的映射、相同的推送重连与空闲判定规则，都不自动重试。平台有变化时请几个 SDK 一起改。
 
 ## 仓库结构
 
@@ -19,6 +20,7 @@ TeamGaGa 开放平台的 Bot SDK。每个 SDK 都把平台的 **Bot 接口**逐�
 ├── rust/               Rust crate（Cargo.toml、src、tests、examples）
 ├── python/             Python 包（pyproject.toml、src/teamgaga_bot、tests、examples）
 ├── typescript/         TypeScript 包（package.json、src、test、examples）
+├── go/                 Go 模块（go.mod、*.go、examples）
 ├── scripts/smoke.sh    对真实环境运行某个 SDK 的冒烟测试
 ├── smoke.env.example   所有 SDK 共用的冒烟测试配置
 ├── docs/adr/           难以反悔的决定，以及当时为什么这么定
@@ -37,13 +39,16 @@ cd python && uv sync && uv run pytest
 
 # TypeScript
 cd typescript && npm install && npm run check
+
+# Go
+cd go && go test ./...
 ```
 
 在仓库根目录对真实环境做冒烟测试：
 
 ```sh
 cp smoke.env.example smoke.env   # 填写 Token 和测试用的社区、频道、成员
-scripts/smoke.sh rust            # 或者：scripts/smoke.sh python / typescript
+scripts/smoke.sh rust            # 或者：scripts/smoke.sh python / typescript / go
 ```
 
 每份 README 都有结构相同的中英文两版，两版不一致时各 SDK 的测试会失败。术语请以 [GLOSSARY.md](GLOSSARY.md) 为准。
