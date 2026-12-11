@@ -7,7 +7,7 @@
 use std::fmt::Debug;
 use std::time::Duration;
 
-use teamgaga_bot::model::{Command, CommandType, UserCard};
+use teamgaga_bot::model::{Attachment, Command, CommandType, UserCard};
 use teamgaga_bot::push::{Event, PushFilter};
 use teamgaga_bot::{
     ChannelId, Client, CommandId, CommunityId, MessageId, RoleId, SdkError, UserId,
@@ -85,6 +85,18 @@ fn env_id(name: &str) -> Option<u64> {
     }
 }
 
+/// A small PNG to upload.
+fn smoke_image() -> Vec<u8> {
+    let image = image::RgbImage::from_fn(64, 64, |x, y| {
+        image::Rgb([(x * 4) as u8, (y * 4) as u8, 160])
+    });
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .expect("encoding a PNG in memory cannot fail");
+    bytes.into_inner()
+}
+
 fn env_flag(name: &str) -> bool {
     std::env::var(name).is_ok_and(|v| v.trim() == "1")
 }
@@ -97,6 +109,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let user = env_id("TGG_USER_ID").map(UserId::new);
     let role = env_id("TGG_ROLE_ID").map(RoleId::new);
     let card_message = env_id("TGG_CARD_MESSAGE_ID").map(MessageId::new);
+    let circle = env_id("TGG_CIRCLE_ID").map(ChannelId::new);
     let push_wait = env_id("TGG_SMOKE_PUSH_WAIT").unwrap_or(60);
     let mut r = Report::default();
 
@@ -494,6 +507,60 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             r.skip("create_link_channel", "TGG_SMOKE_CREATE_CHANNEL is not 1");
             r.skip("update_link_channel", "TGG_SMOKE_CREATE_CHANNEL is not 1");
+        }
+    }
+
+    // ---- Circles ----
+    match circle {
+        Some(circle) => {
+            r.ok(
+                "list_topics",
+                client.list_topics().circle_id(circle).send().await,
+            );
+            if env_flag("TGG_SMOKE_CIRCLE") {
+                let image = smoke_image();
+                let uploaded = r.ok(
+                    "upload_image",
+                    client.upload_image().image(image.clone()).send().await,
+                );
+                match uploaded
+                    .map(|uploaded| Attachment::from_image_bytes(uploaded.best_url(), &image))
+                {
+                    Some(Ok(picture)) => {
+                        let post = r.ok(
+                            "create_post",
+                            client
+                                .create_post()
+                                .circle_id(circle)
+                                .title("sdk-smoke")
+                                .content("teamgaga-bot smoke post")
+                                .cover(picture.clone())
+                                .attachment(picture)
+                                .send()
+                                .await,
+                        );
+                        if let Some(post) = post {
+                            println!(
+                                "     there is no delete API for posts; delete post {} by hand",
+                                post.post_id
+                            );
+                        }
+                    }
+                    Some(Err(err)) => {
+                        r.fail += 1;
+                        println!("FAIL create_post: building the attachment failed: {err:?}");
+                    }
+                    None => r.skip("create_post", "upload_image failed"),
+                }
+            } else {
+                r.skip("upload_image", "TGG_SMOKE_CIRCLE is not 1");
+                r.skip("create_post", "TGG_SMOKE_CIRCLE is not 1");
+            }
+        }
+        None => {
+            for step in ["list_topics", "upload_image", "create_post"] {
+                r.skip(step, "TGG_CIRCLE_ID is unset");
+            }
         }
     }
 

@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A TypeScript Bot SDK for the TeamGaGa open platform. It maps each **Bot API** to an async method you can call directly, and receives messages and events in real time over a **push connection**. All you need is a Bot Token. A [Rust SDK](../rust) and a [Python SDK](../python) with the same behavior live in the same repository.
 
-- Node.js 22+, ESM, built on the global `fetch` and [`ws`](https://github.com/websockets/ws)
+- Node.js 22+, ESM, built on the global `fetch`, [`ws`](https://github.com/websockets/ws), and [`sharp`](https://sharp.pixelplumbing.com) for images
 - One `Client` serves the whole program; share it freely
 - One method per API, each taking a single object of named arguments
 - Fully typed; IDs are strings with a distinct branded type per kind
@@ -101,7 +101,7 @@ console.log(sent.messageId);
 
 - Arguments are named, so two IDs cannot be swapped by position.
 - If a parameter is invalid, the returned promise rejects with `BuildError` and **no request is sent**. Message length, command count, slot format, and link format are all checked locally. Lengths count Unicode characters, the way the server does, not UTF-16 code units.
-- Platform IDs are 64-bit and exceed JavaScript's safe integer range, so **every ID the SDK returns is a string**. The types `ChannelId`, `MessageId`, `UserId`, `CommunityId`, `RoleId`, `BotId`, and `CommandId` are branded strings, so a type checker flags a value of one kind used as another. Methods accept a string of digits, a `bigint`, or a `number` within the safe integer range.
+- Platform IDs are 64-bit and exceed JavaScript's safe integer range, so **every ID the SDK returns is a string**. The types `ChannelId`, `MessageId`, `UserId`, `CommunityId`, `RoleId`, `BotId`, `CommandId`, `PostId`, and `TopicId` are branded strings, so a type checker flags a value of one kind used as another. Methods accept a string of digits, a `bigint`, or a `number` within the safe integer range.
 - Permission masks (`Bot.permissions`, `Role.permissions`) are `bigint`. Responses are parsed without precision loss, even when the server sends an ID as a JSON number.
 
 ### API overview
@@ -114,6 +114,8 @@ console.log(sent.messageId);
 | Channels | `listChannels`, `createLinkChannel`, `updateLinkChannel` |
 | Messages | `sendMessage`, `sendMarkdownMessage`, `batchSendMessage`, `getMessage`, `editMessage`, `retractMessage`, `setReaction`, `setMessageSlots` |
 | Users | `getUser`, `setUserCard`, `deleteUserCard` |
+| Images | `uploadImage`, `attachmentFromUrl` |
+| Circles | `listTopics`, `createPost` |
 | Slash commands | `installCommands`, `updateCommand`, `deleteCommand` |
 | Push | `push` |
 
@@ -138,6 +140,36 @@ List APIs return a single page. You control paging. The two paginated APIs follo
 - Role member pages hold at most 50 entries. With a keyword search, paging parameters are ignored and the API always returns the first 20 matches.
 
 See [`examples/list_members.ts`](examples/list_members.ts) for a complete example.
+
+### Publishing a post with images
+
+A post lives in a circle and needs a title, a body, and a **cover**. Upload the image, build an attachment from the upload's `bestUrl` and the bytes you already hold, then publish:
+
+```ts
+import { readFile } from "node:fs/promises";
+import { attachmentFromImageBytes } from "@teamgaga/bot";
+
+const bytes = await readFile("cat.png");
+const uploaded = await client.uploadImage({ image: bytes });
+const image = await attachmentFromImageBytes(uploaded.bestUrl, bytes);
+const post = await client.createPost({
+  circleId: "123",
+  title: "Hello",
+  content: "My first post",
+  cover: image,
+  attachments: [image],
+});
+console.log(post.postId);
+```
+
+- A circle ID is the ID of a circle channel, so `circleId` takes a `ChannelId`. `listTopics` returns the circle's topics; pass one as `topicId` to file the post under it.
+- The cover is not added to the attachments. To show the same image inside the post, pass it in `attachments` too.
+- `attachmentFromImageBytes` fills in the size, MIME type, dimensions, and blur hash. `client.attachmentFromUrl(url)` does the same for an image that is already hosted, by downloading it first. Both reject with `ImageError`; its `kind` says why.
+- Only JPEG, PNG, and WebP are accepted, identified by the file header, up to 5 MB. This is checked locally before anything is sent.
+- The platform reviews every uploaded image. A rejected image fails with kind `ImageRejected`.
+- Each bot may upload 10 images per day by default. Past that, `uploadImage` fails with kind `DailyLimitExceeded` (service code 1012). It is a `ServiceError`, not a 429 `RateLimitedError`.
+- **`attachmentFromUrl` requests whatever URL you pass.** Do not hand it a URL supplied by an untrusted user without checking where it points. The Bot Token is not sent to that host, and the download stops past 5 MB or at the client's request timeout.
+- `sharp` is a required dependency and ships a native binary per platform, so the SDK runs only on Node.js, and `npm install` must run on (or for) the platform you deploy to.
 
 ## Error handling
 
@@ -174,6 +206,7 @@ Errors shared by every API are these subclasses of `SdkError`:
 | `HttpStatusError` | An unexpected HTTP status | Yes for 5xx |
 | `DecodeError` | The response could not be parsed | No |
 | `ServiceError` | A service error specific to this API | Depends |
+| `ImageError` | An image could not be turned into an attachment | Yes for a timeout, a network error, or a 5xx |
 
 - Each method's doc comment lists the `ServiceErrorKind` values it can return. **Service codes the SDK does not recognize have `kind` `null`**, and keep the original `code` and the server's message in `serverMessage`.
 - More kinds may be added later. Keep a fallback branch when you check `kind`.
@@ -238,11 +271,13 @@ scripts/smoke.sh typescript      # prints PASS / FAIL / SKIP for each API
 
 `smoke.env` lives at the repository root, is shared with the Rust and Python SDKs, and is ignored by `.gitignore`. Steps that leave a trace (creating a link channel, replacing installed commands) are skipped by default.
 
+The circle steps run only when `TGG_CIRCLE_ID` is set: `listTopics` always runs, and `uploadImage` and `createPost` run only with `TGG_SMOKE_CIRCLE=1`. Each such run uses one of the bot's daily image uploads and publishes a post titled `sdk-smoke`. There is no API to delete a post; remove it by hand.
+
 ## Development
 
 ```sh
 cd typescript
-npm install             # dev tools: TypeScript, Vitest, Biome, tsx
+npm install             # sharp, plus dev tools: TypeScript, Vitest, Biome, tsx
 npm test                # unit tests; no network needed
 npm run lint            # Biome lint and format check
 npm run typecheck       # strict type check of src, tests, and examples

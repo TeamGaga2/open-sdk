@@ -12,7 +12,9 @@ from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 import httpx
 
+from . import _imaging
 from . import _parse as p
+from ._imaging import MAX_IMAGE_BYTES
 from ._version import __version__
 from .config import DEFAULT_CONNECT_TIMEOUT, DEFAULT_TIMEOUT, Config, Token
 from .errors import (
@@ -20,6 +22,8 @@ from .errors import (
     BuildError,
     DecodeError,
     HttpStatusError,
+    ImageError,
+    ImageErrorKind,
     NetworkError,
     RateLimitedError,
     RequestTimeoutError,
@@ -38,9 +42,12 @@ from .models import (
     Command,
     Community,
     CreatedChannel,
+    CreatedPost,
     InviteCodeStatus,
     Role,
     SentMessage,
+    Topic,
+    UploadedImage,
     User,
     UserCard,
 )
@@ -181,6 +188,11 @@ def _ignore(_data: Any) -> None:
     return None
 
 
+def _json_text(value: Any) -> str:
+    """Compact JSON text, for fields the server expects as a JSON string."""
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+
+
 def _message_body(
     *,
     content: str,
@@ -276,10 +288,19 @@ class Client:
 
     def _init(self, config: Config, transport: httpx.AsyncBaseTransport | None) -> None:
         self._config = config
+        timeout = httpx.Timeout(config.timeout, connect=config.connect_timeout)
         self._http = httpx.AsyncClient(
             headers={"Authorization": config.token.authorization(), "User-Agent": USER_AGENT},
-            timeout=httpx.Timeout(config.timeout, connect=config.connect_timeout),
+            timeout=timeout,
             transport=transport,
+        )
+        # A second client without the Authorization header, so the Bot Token is never sent to
+        # the third-party hosts that images are downloaded from.
+        self._plain_http = httpx.AsyncClient(
+            headers={"User-Agent": USER_AGENT},
+            timeout=timeout,
+            transport=transport,
+            follow_redirects=True,
         )
 
     @property
@@ -293,6 +314,7 @@ class Client:
     async def aclose(self) -> None:
         """Close the connection pool. The client cannot be used afterwards."""
         await self._http.aclose()
+        await self._plain_http.aclose()
 
     async def __aenter__(self) -> Client:
         return self
@@ -316,11 +338,13 @@ class Client:
         *,
         query: Mapping[str, object | None] | None = None,
         body: Any = None,
+        file: tuple[str, bytes, str] | None = None,
         errors: _ErrorTable = _NO_ERRORS,
     ) -> T:
         """Send a Bot API request and parse the ``data`` field of the envelope.
 
-        ``path`` is the part after ``/bot``.
+        ``path`` is the part after ``/bot``. ``file`` is ``(filename, bytes, content_type)``: it
+        sends a multipart form with a single ``file`` field instead of a JSON body.
         """
         url = f"{self._config.base_url}/bot{path}"
         params = {k: str(v) for k, v in (query or {}).items() if v is not None}
@@ -332,6 +356,7 @@ class Client:
                     url,
                     params=params or None,
                     json=body,
+                    files=None if file is None else {"file": file},
                 ),
                 timeout=self._config.timeout,
             )
@@ -1029,6 +1054,217 @@ class Client:
                 2404: K.DIRECT_MESSAGE_DISABLED,
                 2405: K.BLOCKED,
                 2406: K.NO_SHARED_COMMUNITY,
+            },
+        )
+
+    # -- Images -------------------------------------------------------------
+
+    async def upload_image(self, *, image: bytes, filename: str | None = None) -> UploadedImage:
+        """Upload an image. ``POST /bot/v1/upload/images``
+
+        Only JPEG, PNG, and WebP are accepted, up to 5 MB. The platform reviews every image and
+        rejects the ones that break its content rules. Each bot may upload a limited number of
+        images per day (10 by default); past that the API fails with ``DAILY_LIMIT_EXCEEDED``.
+
+        The result holds only the URL. To post the image, turn it into an attachment with
+        :meth:`Attachment.from_image_bytes`.
+
+        Service error kinds: ``INVALID_IMAGE``, ``IMAGE_REJECTED`` (the image did not pass
+        content review), ``DAILY_LIMIT_EXCEEDED``.
+
+        Args:
+            image: The image bytes. JPEG, PNG, or WebP, up to 5 MB.
+            filename: File name sent with the upload. Defaults to ``image.<ext>``. The server
+                names the stored file itself, so this does not affect the URL.
+        """
+        if not isinstance(image, (bytes, bytearray, memoryview)):
+            raise BuildError("image", "must be bytes")
+        data = bytes(image)
+        if len(data) > MAX_IMAGE_BYTES:
+            raise BuildError("image", "must be at most 5 MB")
+        image_format = _imaging.sniff(data)
+        if image_format is None:
+            raise BuildError("image", "must be a JPEG, PNG, or WebP image")
+        if filename is None:
+            filename = f"image.{image_format.extension}"
+        elif not isinstance(filename, str):
+            raise BuildError("filename", "must be a string")
+        return await self._call(
+            "upload_image",
+            "POST",
+            "/v1/upload/images",
+            lambda d: UploadedImage.from_json(_require(d)),
+            file=(filename, data, image_format.content_type),
+            errors={
+                1003: K.INVALID_IMAGE,
+                1011: K.IMAGE_REJECTED,
+                1012: K.DAILY_LIMIT_EXCEEDED,
+            },
+        )
+
+    async def attachment_from_url(self, url: str) -> Attachment:
+        """Download an image and build an attachment for it.
+
+        The size, MIME type, dimensions, and blur hash are computed from the downloaded bytes.
+        Only ``http`` and ``https`` URLs are accepted, the image must be JPEG, PNG, or WebP, and
+        the download stops past 5 MB. The Bot Token is not sent to the host.
+
+        The SDK requests whatever URL you pass. Do not pass a URL supplied by an untrusted user
+        without checking where it points.
+
+        If you already hold the bytes, use :meth:`Attachment.from_image_bytes` instead and skip
+        the download.
+
+        Raises:
+            ImageError: The URL is invalid, the download failed, or the image is too large, not
+                a supported format, or damaged. See :class:`ImageErrorKind`.
+        """
+        data = await self._download_image(url)
+        # Decoding is CPU-bound; keep it off the event loop.
+        return await asyncio.to_thread(Attachment.from_image_bytes, url, data)
+
+    async def _download_image(self, url: str) -> bytes:
+        """Download an image from any ``http`` or ``https`` URL, without the Bot Token.
+
+        Stops as soon as the body exceeds the 5 MB limit.
+        """
+        if not isinstance(url, str):
+            raise ImageError(ImageErrorKind.INVALID_URL, "must be a string")
+        try:
+            parsed = httpx.URL(url)
+        except httpx.InvalidURL as err:
+            raise ImageError(ImageErrorKind.INVALID_URL, str(err)) from None
+        if parsed.scheme not in ("http", "https") or not parsed.host:
+            raise ImageError(ImageErrorKind.INVALID_URL, "only http and https are supported")
+
+        async def fetch() -> bytes:
+            async with self._plain_http.stream("GET", parsed) as response:
+                if not response.is_success:
+                    raise ImageError(ImageErrorKind.HTTP, status=response.status_code)
+                declared = response.headers.get("content-length", "")
+                if declared.isdigit() and int(declared) > MAX_IMAGE_BYTES:
+                    raise ImageError(ImageErrorKind.TOO_LARGE)
+                chunks: list[bytes] = []
+                total = 0
+                async for chunk in response.aiter_bytes():
+                    total += len(chunk)
+                    if total > MAX_IMAGE_BYTES:
+                        raise ImageError(ImageErrorKind.TOO_LARGE)
+                    chunks.append(chunk)
+                return b"".join(chunks)
+
+        try:
+            return await asyncio.wait_for(fetch(), timeout=self._config.timeout)
+        except (asyncio.TimeoutError, httpx.TimeoutException):
+            raise ImageError(ImageErrorKind.TIMEOUT) from None
+        except httpx.HTTPError as err:
+            raise ImageError(ImageErrorKind.NETWORK, str(err) or type(err).__name__) from err
+
+    # -- Circles ------------------------------------------------------------
+
+    async def list_topics(
+        self,
+        *,
+        circle_id: int,
+        page: int | None = None,
+        limit: int | None = None,
+        topic_id: int | None = None,
+    ) -> list[Topic]:
+        """List the topics of a circle. ``GET /bot/v1/circle/topic/{circle_id}``
+
+        The bot needs permission to view the circle.
+
+        Service error kinds: ``CIRCLE_NOT_FOUND``, ``PERMISSION_DENIED`` (the bot cannot view
+        the circle, or is not in the community).
+
+        Args:
+            circle_id: The circle. A circle ID is the ID of a circle channel.
+            page: Page number, starting at 1.
+            limit: Entries per page.
+            topic_id: Return only this topic.
+        """
+        cid = _id(circle_id, "circle_id")
+        return await self._call(
+            "list_topics",
+            "GET",
+            f"/v1/circle/topic/{cid}",
+            _list_of(Topic.from_json),
+            query={
+                "page": page,
+                "size": limit,
+                "topic_id": None if topic_id is None else _id(topic_id, "topic_id"),
+            },
+            errors={1002: K.CIRCLE_NOT_FOUND, 1200: K.PERMISSION_DENIED},
+        )
+
+    async def create_post(
+        self,
+        *,
+        circle_id: int,
+        title: str,
+        content: str,
+        cover: Attachment,
+        topic_id: int | None = None,
+        mentions: Iterable[int] = (),
+        mention_roles: Iterable[int] = (),
+        attachments: Sequence[Attachment] = (),
+    ) -> CreatedPost:
+        """Publish a post in a circle. ``POST /bot/v1/circle/post/{circle_id}``
+
+        A post needs a title, a body, and a cover image. The bot needs permission to post in
+        the circle.
+
+        Service error kinds: ``CIRCLE_NOT_FOUND``, ``CONTENT_REJECTED`` (the title or body did
+        not pass content review), ``PERMISSION_DENIED`` (the bot lacks permission to post in the
+        circle, or is not in the community).
+
+        Args:
+            circle_id: The circle. A circle ID is the ID of a circle channel.
+            title: Title. Must not be blank.
+            content: Body.
+            cover: Cover image. The cover is not added to the attachments; to show the same
+                image inside the post, also pass it in ``attachments``.
+            topic_id: File the post under a topic. See :meth:`list_topics`.
+            mentions: Users to mention.
+            mention_roles: Roles to mention.
+            attachments: Attachments.
+        """
+        cid = _id(circle_id, "circle_id")
+        if not isinstance(title, str):
+            raise BuildError("title", "must be a string")
+        if not title.strip():
+            raise BuildError("title", "must not be blank")
+        if not isinstance(content, str):
+            raise BuildError("content", "must be a string")
+        if not isinstance(cover, Attachment):
+            raise BuildError("cover", "must be an Attachment")
+        attachment_list = list(attachments)
+        # The cover and the attachments travel as JSON text inside the JSON body.
+        body: dict[str, Any] = {
+            "title": title,
+            "content": content,
+            "cover": _json_text(cover.to_json()),
+        }
+        if topic_id is not None:
+            body["topic_id"] = _id(topic_id, "topic_id")
+        user_ids = _ids(mentions, "mentions")
+        if user_ids:
+            body["mentions"] = user_ids
+        role_ids = _ids(mention_roles, "mention_roles")
+        if role_ids:
+            body["mention_roles"] = role_ids
+        if attachment_list:
+            body["attachments"] = _json_text([a.to_json() for a in attachment_list])
+        return await self._call(
+            "create_post",
+            "POST",
+            f"/v1/circle/post/{cid}",
+            lambda d: CreatedPost.from_json(_require(d)),
+            body=body,
+            errors={
+                1002: K.CIRCLE_NOT_FOUND,
+                1011: K.CONTENT_REJECTED,
+                1200: K.PERMISSION_DENIED,
             },
         )
 

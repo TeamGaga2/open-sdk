@@ -4,7 +4,7 @@
 
 TeamGaGa 开放平台的 Python Bot SDK。它把平台的 **Bot 接口**逐个映射为可以直接调用的 async 方法，并通过**推送连接**实时接收消息和事件。只需一个 Bot Token。同一仓库里还有行为一致的 [Rust SDK](../rust) 和 [TypeScript SDK](../typescript)。
 
-- 要求 Python 3.10+，只提供 async 接口，基于 httpx 与 websockets
+- 要求 Python 3.10+，只提供 async 接口，基于 httpx 与 websockets；图片由 Pillow 读取
 - 一个 `Client` 内部持有一个 HTTP 连接池，可在多个任务间共享
 - 每个接口一个方法，参数一律用关键字传
 - 完整类型标注（带 `py.typed`）；ID 是 `int`，每种 ID 有独立的 `NewType`
@@ -15,9 +15,9 @@ TeamGaGa 开放平台的 Python Bot SDK。它把平台的 **Bot 接口**逐个�
 目前只在公司 GitLab 发布，从 git 安装，固定到发布标签：
 
 ```sh
-pip install "teamgaga-bot @ git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git@python-v0.1.0#subdirectory=python"
+pip install "teamgaga-bot @ git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git@python-v0.2.0#subdirectory=python"
 # 或者用 uv
-uv add "teamgaga-bot @ git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git@python-v0.1.0#subdirectory=python"
+uv add "teamgaga-bot @ git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git@python-v0.2.0#subdirectory=python"
 ```
 
 拉取私有仓库需要本机 git 有 git.teamgaga.com 的凭据。
@@ -101,7 +101,7 @@ print(sent.message_id)
 
 - 所有参数都只能用关键字传，两个 ID 不会因为位置写反而传错。
 - 参数取值非法时，方法直接抛出 `BuildError`（它也是 `ValueError`），**不会发出请求**。消息长度、命令数量、卡槽格式、链接格式等规则都在本地校验。漏传必填参数则是 Python 自己抛出的 `TypeError`。
-- ID 是 `int`。`ChannelId`、`MessageId`、`UserId`、`CommunityId`、`RoleId`、`BotId`、`CommandId` 都是 `NewType`，类型检查器能拦住把一种 ID 当作另一种用。也接受纯数字的字符串。
+- ID 是 `int`。`ChannelId`、`MessageId`、`UserId`、`CommunityId`、`RoleId`、`BotId`、`CommandId`、`PostId`、`TopicId` 都是 `NewType`，类型检查器能拦住把一种 ID 当作另一种用。圈子 ID 就是 `ChannelId`。也接受纯数字的字符串。
 
 ### 接口一览
 
@@ -113,6 +113,8 @@ print(sent.message_id)
 | 频道 | `list_channels`、`create_link_channel`、`update_link_channel` |
 | 消息 | `send_message`、`send_markdown_message`、`batch_send_message`、`get_message`、`edit_message`、`retract_message`、`set_reaction`、`set_message_slots` |
 | 用户 | `get_user`、`set_user_card`、`delete_user_card` |
+| 图片 | `upload_image`、`attachment_from_url` |
+| 圈子 | `list_topics`、`create_post` |
 | 斜杠命令 | `install_commands`、`update_command`、`delete_command` |
 | 推送 | `push` |
 
@@ -137,6 +139,37 @@ print(sent.message_id)
 - 身份组成员列表每页最多 50 条；带关键词搜索时分页参数无效，固定返回前 20 条。
 
 完整写法见 [`examples/list_members.py`](examples/list_members.py)。
+
+### 发布带图动态
+
+圈子里的动态需要标题、正文和封面。先上传图片，把它转成附件，再发布：
+
+```python
+from pathlib import Path
+
+from teamgaga_bot import Attachment
+
+data = Path("cover.png").read_bytes()
+uploaded = await client.upload_image(image=data)
+cover = Attachment.from_image_bytes(uploaded.best_url, data)
+post = await client.create_post(
+    circle_id=circle_id,
+    title="更新说明",
+    content="本周改了什么",
+    cover=cover,  # 必填
+    attachments=[cover],  # 封面只有同时列在这里，才会出现在动态正文里
+)
+print(post.post_id)
+```
+
+- `Attachment.from_image_bytes(url, data)` 用你手里已有的字节算出大小、MIME 类型、宽高和模糊哈希，不会下载。`await client.attachment_from_url(url)` 则先下载图片。两者都抛出 `ImageError`，它不是 `SdkError`；原因看 `err.kind`。
+- `uploaded.best_url` 在平台返回了 CDN 地址时取 CDN 地址，否则取源站地址。
+- **只支持 JPEG、PNG、WebP，单张不超过 5MB**。格式按文件头判断，不看文件名。这两条都在发送前本地校验。
+- 上传的图片都要过审。图片未过审时 kind 为 `IMAGE_REJECTED`；标题或正文未过审时，`create_post` 的 kind 为 `CONTENT_REJECTED`。
+- **每个 Bot 每天默认只能上传 10 张图片**。超出后 `upload_image` 抛出 kind 为 `DAILY_LIMIT_EXCEEDED` 的 `ServiceError`（业务码 1012）。它不是 HTTP 429，所以不是 `RateLimitedError`。
+- `attachment_from_url` 会请求你传入的任意地址。**不要把不可信用户给的 URL 直接传进来**，先确认它指向哪里。Bot Token 不会发给那个地址。
+- 封面必填，所以发不了纯文字动态。要把动态归到某个话题下，传 `list_topics` 返回的 `topic_id`。
+- Pillow 是必选依赖，用来解码图片，得到宽高和模糊哈希。
 
 ## 错误处理
 
@@ -240,7 +273,9 @@ cp smoke.env.example smoke.env   # 填写 Token 和测试用的社区、频道�
 scripts/smoke.sh python          # 输出每个接口的 PASS / FAIL / SKIP
 ```
 
-`smoke.env` 放在仓库根目录，与 Rust、TypeScript SDK 共用，已被 `.gitignore` 忽略。会留下痕迹的步骤（建链接频道、覆盖安装命令）默认不执行。
+`smoke.env` 放在仓库根目录，与 Rust、TypeScript SDK 共用，已被 `.gitignore` 忽略。会留下痕迹的步骤（建链接频道、覆盖安装命令、发布动态）默认不执行。
+
+设置 `TGG_CIRCLE_ID` 后会拉取该圈子的话题列表。再加上 `TGG_SMOKE_CIRCLE=1`，还会上传 1 张图片，并在该圈子发布一条标题为 `sdk-smoke` 的动态。动态没有删除接口，需要手动删除。每跑一次消耗 Bot 当天的 1 次图片上传额度。
 
 ## 开发
 

@@ -540,9 +540,11 @@ describe("routes", () => {
     const methods = Object.getOwnPropertyNames(Client.prototype).filter(
       (name) => name !== "constructor" && name !== "push" && name !== "toString",
     );
-    const covered = new Set(ROUTES.map((r) => r.name.split("(")[0]));
+    // The image and circle methods are covered in circle.test.ts.
+    const elsewhere = ["uploadImage", "attachmentFromUrl", "listTopics", "createPost"];
+    const covered = new Set([...ROUTES.map((r) => r.name.split("(")[0]), ...elsewhere]);
     expect(new Set(methods)).toEqual(covered);
-    expect(methods).toHaveLength(29);
+    expect(methods).toHaveLength(33);
   });
 });
 

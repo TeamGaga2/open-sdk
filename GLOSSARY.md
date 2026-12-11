@@ -17,6 +17,11 @@ Rust、Python、TypeScript、Go 四个 SDK 的标准术语及其在中文文档�
 | community | 社区 | A space that contains channels, members, and roles. |
 | channel | 频道 | A place inside a community where messages are sent. A category is also a channel. |
 | link channel | 链接频道 | A channel that points to an external URL instead of holding messages. |
+| circle | 圈子 | A channel that holds posts instead of messages. Its ID is a channel ID. |
+| post | 动态 | One piece of content published in a circle, with a title, a body, a cover, and attachments. |
+| topic | 话题 | A category inside a circle that a post can be filed under. |
+| attachment | 附件 | A file carried by a message or a post, described by its URL and metadata such as size, dimensions, and blur hash. |
+| blur hash | 模糊哈希 | A short string that encodes a blurred preview of an image, shown while the image loads. |
 | member | 成员 | A user who belongs to a community. |
 | role | 身份组 | A named group of members within a community. |
 | user | 用户 | A platform account, independent of any community. |

@@ -15,7 +15,7 @@ The crate is published only on the company GitLab for now. Depend on it by git a
 
 ```toml
 [dependencies]
-teamgaga-bot = { git = "https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git", tag = "v0.1.0" }
+teamgaga-bot = { git = "https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git", tag = "v0.2.0" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -115,7 +115,7 @@ println!("{}", sent.message_id);
 ```
 
 - If a required parameter is missing or a value is invalid, `send()` returns `SdkError::Build` and **does not send a request**. Message length, command count, slot format, and link format are all checked locally.
-- Channel, message, user, community, and role IDs each have their own type (`ChannelId`, `MessageId`, `UserId`, `CommunityId`, `RoleId`, `BotId`, `CommandId`), so passing the wrong ID is a compile error. They all implement `From<u64>` and `FromStr`.
+- Channel, message, user, community, and role IDs each have their own type (`ChannelId`, `MessageId`, `UserId`, `CommunityId`, `RoleId`, `BotId`, `CommandId`, `PostId`, `TopicId`), so passing the wrong ID is a compile error. They all implement `From<u64>` and `FromStr`.
 
 ### API overview
 
@@ -128,6 +128,8 @@ println!("{}", sent.message_id);
 | Messages | `send_message`, `send_markdown_message`, `batch_send_message`, `get_message`, `edit_message`, `retract_message`, `set_reaction`, `set_message_slots` |
 | Users | `get_user`, `set_user_card`, `delete_user_card` |
 | Slash commands | `install_commands`, `update_command`, `delete_command` |
+| Images | `upload_image`, `attachment_from_url` |
+| Circles | `list_topics`, `create_post` |
 | Push | `push` |
 
 A few easy mistakes:
@@ -137,6 +139,38 @@ A few easy mistakes:
 - `install_commands` is a **full replace**: the command set you pass replaces every command the bot currently has, up to 25. Command APIs need a `bot_id`, which you can get from `get_me`.
 - `User::registered_at` is the **account registration time**, not the time the user joined the community. Join time is `community_joined_at`, and it is present only when the query includes a community and the user is a member.
 - The Markdown dialect matches Discord: bold is only `**text**`, and `__text__` is underline. A single newline is a line break. Mentions of users and roles are not supported yet.
+
+### Posting to a circle
+
+A circle is a channel that holds posts, so its ID is a `ChannelId`. A post needs a title, a body, and a **cover**. The cover and the attachments are `Attachment` values that carry the image's size, dimensions, and blur hash:
+
+```rust
+use teamgaga_bot::model::Attachment;
+use teamgaga_bot::ChannelId;
+
+let bytes = std::fs::read("cover.jpg")?;
+let uploaded = client.upload_image().image(bytes.clone()).send().await?;
+let picture = Attachment::from_image_bytes(uploaded.best_url(), &bytes)?;
+
+let post = client
+    .create_post()
+    .circle_id(ChannelId::new(123))
+    .title("Weekly update")
+    .content("What changed this week")
+    .cover(picture.clone())
+    .attachment(picture)
+    .send()
+    .await?;
+println!("{}", post.post_id);
+```
+
+- `Attachment::from_image_bytes(url, &bytes)` computes the metadata from bytes you already hold. `client.attachment_from_url(url)` downloads the image first; use it for an image that is already hosted. Both return `ImageError` on failure, and both decode the whole image, which is why the `image` crate is a required dependency.
+- Images must be JPEG, PNG, or WebP, at most 5 MB. This applies to uploads and to both attachment helpers.
+- The platform reviews every uploaded image. A rejected image returns `UploadImageError::ImageRejected` and is not stored.
+- **Each bot may upload 10 images per day by default.** Past that, `upload_image` returns `UploadImageError::DailyLimitExceeded` (service code 1012), not `RateLimited`. Retrying the same day will not help.
+- `attachment_from_url` requests whatever URL you pass, without the Bot Token. Do not hand it a URL supplied by an untrusted user without checking where it points.
+- The cover is not added to the attachments. To show the same image inside the post, pass it to both, as above.
+- `list_topics` returns the topics of a circle; pass one to `.topic_id()` to file the post under it.
 
 ### Pagination
 
@@ -237,7 +271,7 @@ cp smoke.env.example smoke.env   # fill in the token and the community, channel,
 scripts/smoke.sh rust            # prints PASS / FAIL / SKIP for each API
 ```
 
-`smoke.env` lives at the repository root, is shared with the Python and TypeScript SDKs, and is ignored by `.gitignore`. Steps that leave a trace (creating a link channel, replacing installed commands) are skipped by default.
+`smoke.env` lives at the repository root, is shared with the Python and TypeScript SDKs, and is ignored by `.gitignore`. Steps that leave a trace (creating a link channel, replacing installed commands, uploading an image and publishing a post) are skipped by default. Set `TGG_CIRCLE_ID` to list a circle's topics, and `TGG_SMOKE_CIRCLE=1` to also upload one image and publish one post there; posts cannot be deleted through the API, and each run uses one of the day's image uploads.
 
 ## What is not included
 

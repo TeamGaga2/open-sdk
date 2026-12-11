@@ -8,6 +8,7 @@
  */
 import { inspect } from "node:util";
 import {
+  attachmentFromImageBytes,
   Client,
   CommandType,
   PushError,
@@ -17,6 +18,7 @@ import {
   SdkError,
   ServiceError,
 } from "@teamgaga/bot";
+import sharp from "sharp";
 
 function short(value: unknown): string {
   const text = inspect(value, { breakLength: Number.POSITIVE_INFINITY, depth: 4 });
@@ -108,6 +110,7 @@ async function main(): Promise<number> {
   const user = envId("TGG_USER_ID");
   const role = envId("TGG_ROLE_ID");
   const cardMessage = envId("TGG_CARD_MESSAGE_ID");
+  const circle = envId("TGG_CIRCLE_ID");
   const pushWait = Number(envId("TGG_SMOKE_PUSH_WAIT") ?? 60) || 60;
   const r = new Report();
 
@@ -319,6 +322,46 @@ async function main(): Promise<number> {
   } else {
     r.skip("createLinkChannel", "TGG_SMOKE_CREATE_CHANNEL is not 1");
     r.skip("updateLinkChannel", "TGG_SMOKE_CREATE_CHANNEL is not 1");
+  }
+
+  // ---- Circle (publishing leaves a trace) ----
+  if (circle === undefined) {
+    for (const step of ["listTopics", "uploadImage", "createPost"]) {
+      r.skip(step, "TGG_CIRCLE_ID is unset");
+    }
+  } else {
+    const circleId = circle;
+    await r.ok("listTopics", () => client.listTopics({ circleId }));
+    if (envFlag("TGG_SMOKE_CIRCLE")) {
+      const bytes = await sharp({
+        create: { width: 64, height: 48, channels: 3, background: { r: 64, g: 128, b: 192 } },
+      })
+        .png()
+        .toBuffer();
+      const uploaded = await r.ok("uploadImage", () => client.uploadImage({ image: bytes }));
+      if (uploaded !== undefined) {
+        const post = await r.ok("createPost", async () => {
+          const image = await attachmentFromImageBytes(uploaded.bestUrl, bytes);
+          return client.createPost({
+            circleId,
+            title: "sdk-smoke",
+            content: "SDK smoke test: post",
+            cover: image,
+            attachments: [image],
+          });
+        });
+        if (post !== undefined) {
+          console.log(
+            `     there is no API to delete a post; delete the post sdk-smoke (${post.postId}) by hand`,
+          );
+        }
+      } else {
+        r.skip("createPost", "uploadImage failed");
+      }
+    } else {
+      r.skip("uploadImage", "TGG_SMOKE_CIRCLE is not 1");
+      r.skip("createPost", "TGG_SMOKE_CIRCLE is not 1");
+    }
   }
 
   // ---- Slash commands ----

@@ -159,6 +159,16 @@ export const ServiceErrorKind = {
   InvalidCard: "invalid_card",
   /** The parameters are invalid. */
   InvalidRequest: "invalid_request",
+  /** The server did not accept the file: it is not a JPEG, PNG, or WebP image, or it is larger than 5 MB. */
+  InvalidImage: "invalid_image",
+  /** The image did not pass content review and was not stored. */
+  ImageRejected: "image_rejected",
+  /** The bot has used up its image uploads for today. Try again tomorrow. */
+  DailyLimitExceeded: "daily_limit_exceeded",
+  /** The channel does not exist or is not a circle. */
+  CircleNotFound: "circle_not_found",
+  /** The title or body of a post did not pass content review. */
+  ContentRejected: "content_rejected",
   /** Member search failed, or the page is out of range. */
   SearchUnavailable: "search_unavailable",
   /** The bot has been banned. */
@@ -213,5 +223,68 @@ export class ServiceError extends SdkError {
     this.kind = kind;
     this.code = code;
     this.serverMessage = message;
+  }
+}
+
+/** Why an image could not be turned into an attachment. */
+export const ImageErrorKind = {
+  /** The URL cannot be parsed, or its scheme is not `http` or `https`. */
+  InvalidUrl: "invalid_url",
+  /** The image is larger than 5 MB. */
+  TooLarge: "too_large",
+  /** The bytes are not a JPEG, PNG, or WebP image. */
+  UnsupportedFormat: "unsupported_format",
+  /** The image is damaged and cannot be decoded. The underlying error is `cause`. */
+  Decode: "decode",
+  /** The download timed out. */
+  Timeout: "timeout",
+  /** A network error while downloading. The underlying error is `cause`. */
+  Network: "network",
+  /** The server hosting the image returned a non-success HTTP status. See {@link ImageError.status}. */
+  Http: "http",
+} as const;
+
+/** Why an image could not be turned into an attachment. */
+export type ImageErrorKind = (typeof ImageErrorKind)[keyof typeof ImageErrorKind];
+
+const IMAGE_MESSAGES: Record<ImageErrorKind, string> = {
+  invalid_url: "invalid image url",
+  too_large: "image is larger than 5 MB",
+  unsupported_format: "only JPEG, PNG, and WebP images are supported",
+  decode: "failed to decode image",
+  timeout: "image download timed out",
+  network: "network error while downloading image",
+  http: "image download returned http status",
+};
+
+/**
+ * An image could not be turned into an attachment.
+ *
+ * Raised by `attachmentFromImageBytes` and `Client.attachmentFromUrl`. `kind` says why.
+ */
+export class ImageError extends SdkError {
+  override name = "ImageError";
+  /** Why it failed. */
+  readonly kind: ImageErrorKind;
+  /** The HTTP status of a failed download. Set only when `kind` is `http`. */
+  readonly status: number | undefined;
+
+  constructor(
+    kind: ImageErrorKind,
+    detail = "",
+    options: { status?: number | undefined; cause?: unknown } = {},
+  ) {
+    let text = IMAGE_MESSAGES[kind];
+    if (kind === ImageErrorKind.Http) text = `${text} ${options.status}`;
+    else if (detail !== "") text = `${text}: ${detail}`;
+    super(text, options.cause === undefined ? undefined : { cause: options.cause });
+    this.kind = kind;
+    this.status = options.status;
+  }
+
+  /** A timeout, a network error, or a 5xx from the image host may succeed on a retry. */
+  override get retryable(): boolean {
+    if (this.kind === ImageErrorKind.Http) return (this.status ?? 0) >= 500;
+    return this.kind === ImageErrorKind.Timeout || this.kind === ImageErrorKind.Network;
   }
 }

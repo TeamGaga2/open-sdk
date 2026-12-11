@@ -23,6 +23,7 @@ TeamGaGa 开放平台的 Bot SDK。每个 SDK 都把平台的 **Bot 接口**逐�
 ├── go/                 Go 模块（go.mod、*.go、examples）
 ├── scripts/smoke.sh    对真实环境运行某个 SDK 的冒烟测试
 ├── smoke.env.example   所有 SDK 共用的冒烟测试配置
+├── docs/adr/           难以反悔的决定，以及当时为什么这么定
 ├── GLOSSARY.md         代码、文档和所有 README 统一使用的术语
 └── LICENSE
 ```

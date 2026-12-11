@@ -588,6 +588,8 @@ def test_every_api_has_a_route_case() -> None:
         if not name.startswith("_")
         and name not in {"aclose", "config", "push"}
         and name not in {"from_config", "from_env"}
+        # Images, circles, and posts are covered in test_circle.py.
+        and name not in {"upload_image", "attachment_from_url", "list_topics", "create_post"}
     }
     assert public == covered, public ^ covered
 

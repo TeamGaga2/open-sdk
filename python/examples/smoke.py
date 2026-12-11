@@ -10,12 +10,16 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import io
 import os
 import sys
 from collections.abc import Awaitable
 from typing import Any, TypeVar
 
+from PIL import Image
+
 from teamgaga_bot import (
+    Attachment,
     Client,
     Command,
     CommandType,
@@ -87,6 +91,15 @@ def env_flag(name: str) -> bool:
     return os.environ.get(name, "").strip() == "1"
 
 
+def sample_png() -> bytes:
+    """A small gradient image to upload."""
+    image = Image.new("RGB", (64, 48))
+    image.putdata([(x * 4, y * 5, 128) for y in range(48) for x in range(64)])
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    return out.getvalue()
+
+
 async def collect(stream: PushStream, seconds: float) -> list[Event]:
     events: list[Event] = []
 
@@ -107,6 +120,7 @@ async def main() -> int:
     user = env_id("TGG_USER_ID")
     role = env_id("TGG_ROLE_ID")
     card_message = env_id("TGG_CARD_MESSAGE_ID")
+    circle = env_id("TGG_CIRCLE_ID")
     push_wait = env_id("TGG_SMOKE_PUSH_WAIT") or 60
     r = Report()
 
@@ -320,6 +334,38 @@ async def main() -> int:
         else:
             r.skip("create_link_channel", "TGG_SMOKE_CREATE_CHANNEL is not 1")
             r.skip("update_link_channel", "TGG_SMOKE_CREATE_CHANNEL is not 1")
+
+        # ---- Circle: topics, image upload, and a post (the post leaves a trace) ----
+        if circle is None:
+            for step in ("list_topics", "upload_image", "create_post"):
+                r.skip(step, "TGG_CIRCLE_ID is unset")
+        else:
+            await r.ok("list_topics", client.list_topics(circle_id=circle))
+            if env_flag("TGG_SMOKE_CIRCLE"):
+                data = sample_png()
+                uploaded = await r.ok("upload_image", client.upload_image(image=data))
+                if uploaded is not None:
+                    picture = Attachment.from_image_bytes(uploaded.best_url, data)
+                    post = await r.ok(
+                        "create_post",
+                        client.create_post(
+                            circle_id=circle,
+                            title="sdk-smoke",
+                            content="SDK smoke test: post (delete it by hand)",
+                            cover=picture,
+                            attachments=[picture],
+                        ),
+                    )
+                    if post is not None:
+                        print(
+                            f"     posts have no delete API; delete the post sdk-smoke "
+                            f"({post.post_id}) by hand"
+                        )
+                else:
+                    r.skip("create_post", "upload_image failed")
+            else:
+                r.skip("upload_image", "TGG_SMOKE_CIRCLE is not 1")
+                r.skip("create_post", "TGG_SMOKE_CIRCLE is not 1")
 
         # ---- Slash commands ----
         if env_flag("TGG_SMOKE_COMMANDS"):

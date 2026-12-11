@@ -30,6 +30,10 @@ export type UserId = Branded<"UserId">;
 export type RoleId = Branded<"RoleId">;
 /** Slash command ID. */
 export type CommandId = Branded<"CommandId">;
+/** Post ID. */
+export type PostId = Branded<"PostId">;
+/** Topic ID. */
+export type TopicId = Branded<"TopicId">;
 
 /**
  * What a method accepts as an ID: a string of digits, a `bigint`, or a safe-integer `number`.

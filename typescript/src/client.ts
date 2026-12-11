@@ -10,6 +10,8 @@ import {
   BuildError,
   DecodeError,
   HttpStatusError,
+  ImageError,
+  ImageErrorKind,
   NetworkError,
   RateLimitedError,
   RequestTimeoutError,
@@ -19,6 +21,7 @@ import {
   UnauthorizedError,
 } from "./errors.js";
 import type { ChannelId, IdLike, MessageId, UserId } from "./ids.js";
+import { attachmentFromImageBytes, MAX_IMAGE_BYTES, sniff } from "./imaging.js";
 import { parseJson, stringifyJson } from "./json.js";
 import {
   type Attachment,
@@ -30,17 +33,23 @@ import {
   type Command,
   type Community,
   type CreatedChannel,
+  type CreatedPost,
   commandToJson,
   type InviteCodeStatus,
   parseBot,
   parseChannel,
   parseChannelMessage,
   parseCommunity,
+  parseCreatedPost,
   parseInviteCodeStatus,
   parseRole,
+  parseTopic,
+  parseUploadedImage,
   parseUser,
   type Role,
   type SentMessage,
+  type Topic,
+  type UploadedImage,
   type User,
   type UserCard,
   userCardToJson,
@@ -300,6 +309,29 @@ export interface BatchSendMessageArgs
   channelIds: Iterable<IdLike>;
 }
 
+/** Arguments of {@link Client.createPost}. */
+export interface CreatePostArgs {
+  /** The circle. A circle ID is the ID of a circle channel. */
+  circleId: IdLike;
+  /** Title. Must not be blank. */
+  title: string;
+  /** Body. */
+  content: string;
+  /**
+   * Cover image. The cover is not added to the attachments; to show the same image inside the
+   * post, also pass it in `attachments`.
+   */
+  cover: Attachment;
+  /** File the post under a topic. See {@link Client.listTopics}. */
+  topicId?: IdLike | undefined;
+  /** Users to mention. */
+  mentions?: Iterable<IdLike> | undefined;
+  /** Roles to mention. */
+  mentionRoles?: Iterable<IdLike> | undefined;
+  /** Attachments. */
+  attachments?: readonly Attachment[] | undefined;
+}
+
 // ---------------------------------------------------------------------------
 // Client
 // ---------------------------------------------------------------------------
@@ -308,6 +340,8 @@ interface CallOptions<T> {
   parse: (data: unknown) => T;
   query?: Record<string, string | number | undefined> | undefined;
   body?: unknown;
+  /** A multipart form, sent instead of a JSON body. */
+  form?: FormData | undefined;
   errors?: ErrorTable | undefined;
 }
 
@@ -394,6 +428,9 @@ export class Client {
     if (options.body !== undefined) {
       headers["Content-Type"] = "application/json";
       init.body = stringifyJson(options.body);
+    } else if (options.form !== undefined) {
+      // No Content-Type here: fetch writes the multipart one, with its boundary.
+      init.body = options.form;
     }
     this.config.logger.debug?.(`teamgaga request ${method} ${path}`);
 
@@ -1045,6 +1082,203 @@ export class Client {
     return this.#call("deleteCommand", "DELETE", `/v1/apps/${bid}/commands/${cmd}`, {
       parse: ignore,
       errors: { 1002: K.CommandNotFound, 1200: K.PermissionDenied },
+    });
+  }
+
+  // -- Images ---------------------------------------------------------------
+
+  /**
+   * Upload an image. `POST /bot/v1/upload/images`
+   *
+   * Only JPEG, PNG, and WebP are accepted, up to 5 MB. The platform reviews every image and
+   * rejects the ones that break its content rules. Each bot may upload a limited number of
+   * images per day (10 by default).
+   *
+   * The result holds only the URL. To post the image, turn it into an attachment with
+   * {@link attachmentFromImageBytes}.
+   *
+   * Service error kinds: `invalid_image`, `image_rejected`, `daily_limit_exceeded`.
+   */
+  async uploadImage(args: {
+    /** The image bytes. JPEG, PNG, or WebP, up to 5 MB. */
+    image: Uint8Array;
+    /**
+     * File name sent with the upload. Defaults to `image.<ext>`. The server names the stored
+     * file itself, so this does not affect the URL.
+     */
+    filename?: string | undefined;
+  }): Promise<UploadedImage> {
+    const image = args.image;
+    if (!(image instanceof Uint8Array)) throw new BuildError("image", "must be a Uint8Array");
+    if (image.length > MAX_IMAGE_BYTES) throw new BuildError("image", "must be at most 5 MB");
+    const format = sniff(image);
+    if (format === undefined) {
+      throw new BuildError("image", "must be a JPEG, PNG, or WebP image");
+    }
+    if (args.filename !== undefined && typeof args.filename !== "string") {
+      throw new BuildError("filename", "must be a string");
+    }
+    const form = new FormData();
+    form.set(
+      "file",
+      new Blob([image as Uint8Array<ArrayBuffer>], { type: format.contentType }),
+      args.filename ?? `image.${format.extension}`,
+    );
+    return this.#call("uploadImage", "POST", "/v1/upload/images", {
+      parse: (d) => parseUploadedImage(requireData(d)),
+      form,
+      errors: { 1003: K.InvalidImage, 1011: K.ImageRejected, 1012: K.DailyLimitExceeded },
+    });
+  }
+
+  /**
+   * Download an image and build an attachment for it.
+   *
+   * The size, MIME type, dimensions, and blur hash are computed from the downloaded bytes. Only
+   * `http` and `https` URLs are accepted, the image must be JPEG, PNG, or WebP, and the download
+   * stops past 5 MB. The whole download shares the client's request timeout. The Bot Token is
+   * not sent to the host.
+   *
+   * The SDK requests whatever URL you pass. Do not pass a URL supplied by an untrusted user
+   * without checking where it points.
+   *
+   * If you already hold the bytes, use {@link attachmentFromImageBytes} instead and skip the
+   * download.
+   *
+   * @throws {ImageError} `kind` says why.
+   */
+  async attachmentFromUrl(url: string): Promise<Attachment> {
+    const bytes = await this.#downloadImage(url);
+    return attachmentFromImageBytes(url, bytes);
+  }
+
+  /**
+   * Download an image from any `http` or `https` URL, without the Bot Token. Stops as soon as
+   * the body exceeds the 5 MB limit.
+   */
+  async #downloadImage(url: string): Promise<Uint8Array> {
+    if (typeof url !== "string") throw new ImageError(ImageErrorKind.InvalidUrl, "not a string");
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch (err) {
+      throw new ImageError(ImageErrorKind.InvalidUrl, (err as Error).message);
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new ImageError(ImageErrorKind.InvalidUrl, "only http and https are supported");
+    }
+
+    const abort = new AbortController();
+    const timer = setTimeout(
+      () => abort.abort(new DOMException("timed out", "TimeoutError")),
+      this.config.timeoutMs,
+    );
+    try {
+      // No Authorization header: the Bot Token must never reach a third-party host.
+      const response = await this.#fetch(parsed.toString(), {
+        method: "GET",
+        headers: { "User-Agent": USER_AGENT },
+        signal: abort.signal,
+      });
+      if (!response.ok) throw new ImageError(ImageErrorKind.Http, "", { status: response.status });
+      if (Number(response.headers.get("content-length") ?? 0) > MAX_IMAGE_BYTES) {
+        throw new ImageError(ImageErrorKind.TooLarge);
+      }
+      if (response.body === null) return new Uint8Array(await response.arrayBuffer());
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+        total += chunk.length;
+        if (total > MAX_IMAGE_BYTES) throw new ImageError(ImageErrorKind.TooLarge);
+        chunks.push(chunk);
+      }
+      return Buffer.concat(chunks, total);
+    } catch (err) {
+      if (err instanceof ImageError) throw err;
+      const mapped = transportError(err);
+      if (mapped instanceof RequestTimeoutError) throw new ImageError(ImageErrorKind.Timeout);
+      throw new ImageError(ImageErrorKind.Network, mapped.message.replace(/^network error: /, ""), {
+        cause: err,
+      });
+    } finally {
+      clearTimeout(timer);
+      // Stops a download that was abandoned part-way; a no-op once the body has been read.
+      abort.abort();
+    }
+  }
+
+  // -- Circles --------------------------------------------------------------
+
+  /**
+   * List the topics of a circle. `GET /bot/v1/circle/topic/{circle_id}`
+   *
+   * The bot needs permission to view the circle.
+   *
+   * Service error kinds: `circle_not_found` (the channel does not exist or is not a circle),
+   * `permission_denied` (the bot cannot view the circle, or is not in the community).
+   */
+  async listTopics(args: {
+    /** The circle. A circle ID is the ID of a circle channel. */
+    circleId: IdLike;
+    /** Page number, starting at 1. */
+    page?: number | undefined;
+    /** Entries per page. */
+    limit?: number | undefined;
+    /** Return only this topic. */
+    topicId?: IdLike | undefined;
+  }): Promise<Topic[]> {
+    const cid = id(args.circleId, "circleId");
+    if (args.page !== undefined && !(Number.isInteger(args.page) && args.page >= 1)) {
+      throw new BuildError("page", "pages start at 1");
+    }
+    if (args.limit !== undefined && !Number.isInteger(args.limit)) {
+      throw new BuildError("limit", "must be an integer");
+    }
+    return this.#call("listTopics", "GET", `/v1/circle/topic/${cid}`, {
+      parse: listOf(parseTopic),
+      query: { page: args.page, size: args.limit, topic_id: optId(args.topicId, "topicId") },
+      errors: { 1002: K.CircleNotFound, 1200: K.PermissionDenied },
+    });
+  }
+
+  /**
+   * Publish a post in a circle. `POST /bot/v1/circle/post/{circle_id}`
+   *
+   * A post needs a title, a body, and a cover image. The bot needs permission to post in the
+   * circle.
+   *
+   * Service error kinds: `circle_not_found` (the channel does not exist or is not a circle),
+   * `content_rejected` (the title or body did not pass content review), `permission_denied`
+   * (the bot lacks permission to post in the circle, or is not in the community).
+   */
+  async createPost(args: CreatePostArgs): Promise<CreatedPost> {
+    const cid = id(args.circleId, "circleId");
+    if (typeof args.title !== "string") throw new BuildError("title", "must be a string");
+    if (args.title.trim() === "") throw new BuildError("title", "must not be blank");
+    if (typeof args.content !== "string") throw new BuildError("content", "must be a string");
+    if (!isObject(args.cover)) throw new BuildError("cover", "is required");
+    if (args.attachments !== undefined && !Array.isArray(args.attachments)) {
+      throw new BuildError("attachments", "must be an array");
+    }
+    // The cover and the attachments travel as JSON text inside the JSON body.
+    const body: Record<string, unknown> = {
+      title: args.title,
+      content: args.content,
+      cover: stringifyJson(attachmentToJson(args.cover)),
+    };
+    const topic = optId(args.topicId, "topicId");
+    if (topic !== undefined) body.topic_id = topic;
+    const mentions = ids(args.mentions ?? [], "mentions");
+    if (mentions.length > 0) body.mentions = mentions;
+    const mentionRoles = ids(args.mentionRoles ?? [], "mentionRoles");
+    if (mentionRoles.length > 0) body.mention_roles = mentionRoles;
+    if (args.attachments !== undefined && args.attachments.length > 0) {
+      body.attachments = stringifyJson(args.attachments.map(attachmentToJson));
+    }
+    return this.#call("createPost", "POST", `/v1/circle/post/${cid}`, {
+      parse: (d) => parseCreatedPost(requireData(d)),
+      body,
+      errors: { 1002: K.CircleNotFound, 1011: K.ContentRejected, 1200: K.PermissionDenied },
     });
   }
 

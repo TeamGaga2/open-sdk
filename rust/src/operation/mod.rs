@@ -19,9 +19,11 @@
 //! and does not send a request.
 
 pub mod channel;
+pub mod circle;
 pub mod command;
 pub mod community;
 pub mod message;
+pub mod upload;
 pub mod user;
 
 use crate::error::BuildError;

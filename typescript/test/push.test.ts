@@ -59,7 +59,8 @@ describe("frames", () => {
             flags: "0",
             content: "/guide",
             nonce: "5",
-            attachments: '[{"filename":"a.png","url":"https://x/a.png","size":3}]',
+            attachments:
+              '[{"filename":"a.png","url":"https://x/a.png","size":3,"blur_hash":"L00000fQfQfQ"},{"filename":"b.txt","url":"https://x/b.txt","size":1}]',
           },
         ],
         event: [
@@ -84,6 +85,7 @@ describe("frames", () => {
     expect(message.nonce).toBe(5n);
     expect(message.author?.nickname).toBe("yuxuan");
     expect(message.attachments()[0]?.filename).toBe("a.png");
+    expect(message.attachments().map((a) => a.blurHash)).toEqual(["L00000fQfQfQ", undefined]);
     expect(join).toMatchObject({ type: "memberJoin", createdAt: 100, communityId: "9" });
     expect((join as { data: { join_method: string } }).data.join_method).toBe("direct");
     expect(unknown).toEqual({

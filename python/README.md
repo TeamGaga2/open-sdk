@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A Python Bot SDK for the TeamGaGa open platform. It maps each **Bot API** to an async method you can call directly, and receives messages and events in real time over a **push connection**. All you need is a Bot Token. A [Rust SDK](../rust) and a [TypeScript SDK](../typescript) with the same behavior live in the same repository.
 
-- Python 3.10+, async only, built on httpx and websockets
+- Python 3.10+, async only, built on httpx and websockets; Pillow reads images
 - One `Client` holds one HTTP connection pool; share it across tasks
 - One method per API, keyword arguments only
 - Fully typed (`py.typed`); IDs are `int` with a distinct `NewType` per kind
@@ -15,9 +15,9 @@ A Python Bot SDK for the TeamGaGa open platform. It maps each **Bot API** to an 
 The package is published only on the company GitLab for now. Install it from git and pin a release tag:
 
 ```sh
-pip install "teamgaga-bot @ git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git@python-v0.1.0#subdirectory=python"
+pip install "teamgaga-bot @ git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git@python-v0.2.0#subdirectory=python"
 # or, with uv
-uv add "teamgaga-bot @ git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git@python-v0.1.0#subdirectory=python"
+uv add "teamgaga-bot @ git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git@python-v0.2.0#subdirectory=python"
 ```
 
 Fetching the private repository requires git credentials for git.teamgaga.com on this machine.
@@ -101,7 +101,7 @@ print(sent.message_id)
 
 - Every argument is keyword-only, so two IDs cannot be swapped by position.
 - If a parameter is invalid, the method raises `BuildError` (also a `ValueError`) and **does not send a request**. Message length, command count, slot format, and link format are all checked locally. A missing required argument is a plain `TypeError` from Python.
-- IDs are `int`. The types `ChannelId`, `MessageId`, `UserId`, `CommunityId`, `RoleId`, `BotId`, and `CommandId` are `NewType`s, so a type checker flags a value of one kind used as another. A string of digits is also accepted.
+- IDs are `int`. The types `ChannelId`, `MessageId`, `UserId`, `CommunityId`, `RoleId`, `BotId`, `CommandId`, `PostId`, and `TopicId` are `NewType`s, so a type checker flags a value of one kind used as another. A circle ID is a `ChannelId`. A string of digits is also accepted.
 
 ### API overview
 
@@ -113,6 +113,8 @@ print(sent.message_id)
 | Channels | `list_channels`, `create_link_channel`, `update_link_channel` |
 | Messages | `send_message`, `send_markdown_message`, `batch_send_message`, `get_message`, `edit_message`, `retract_message`, `set_reaction`, `set_message_slots` |
 | Users | `get_user`, `set_user_card`, `delete_user_card` |
+| Images | `upload_image`, `attachment_from_url` |
+| Circles | `list_topics`, `create_post` |
 | Slash commands | `install_commands`, `update_command`, `delete_command` |
 | Push | `push` |
 
@@ -137,6 +139,37 @@ List APIs return a single page. You control paging. The two paginated APIs follo
 - Role member pages hold at most 50 entries. With a keyword search, paging parameters are ignored and the API always returns the first 20 matches.
 
 See [`examples/list_members.py`](examples/list_members.py) for a complete example.
+
+### Publishing a post with an image
+
+A post in a circle needs a title, a body, and a cover. Upload the image, turn it into an attachment, then publish:
+
+```python
+from pathlib import Path
+
+from teamgaga_bot import Attachment
+
+data = Path("cover.png").read_bytes()
+uploaded = await client.upload_image(image=data)
+cover = Attachment.from_image_bytes(uploaded.best_url, data)
+post = await client.create_post(
+    circle_id=circle_id,
+    title="Release notes",
+    content="What changed this week",
+    cover=cover,  # required
+    attachments=[cover],  # the cover is shown inside the post only when it is also listed here
+)
+print(post.post_id)
+```
+
+- `Attachment.from_image_bytes(url, data)` computes the size, MIME type, dimensions, and blur hash from bytes you already hold; nothing is downloaded. `await client.attachment_from_url(url)` downloads the image first. Both raise `ImageError`, which is not an `SdkError`; `err.kind` says why.
+- `uploaded.best_url` is the CDN URL when the platform returns one, otherwise the origin URL.
+- **Only JPEG, PNG, and WebP, up to 5 MB.** The format is read from the file header, not the file name. Both limits are checked locally before anything is sent.
+- Every uploaded image is reviewed. A rejected image fails with kind `IMAGE_REJECTED`; a rejected title or body fails `create_post` with kind `CONTENT_REJECTED`.
+- **Each bot may upload 10 images per day by default.** Past that, `upload_image` raises `ServiceError` with kind `DAILY_LIMIT_EXCEEDED` (service code 1012). It is not an HTTP 429, so it is not a `RateLimitedError`.
+- `attachment_from_url` requests whatever URL you pass. **Do not pass a URL supplied by an untrusted user** without checking where it points. The Bot Token is not sent to that host.
+- The cover is required, so a text-only post cannot be published. To file the post under a topic, pass a `topic_id` from `list_topics`.
+- Pillow is a required dependency. It decodes the image to get the dimensions and the blur hash.
 
 ## Error handling
 
@@ -240,7 +273,9 @@ cp smoke.env.example smoke.env   # fill in the token and the community, channel,
 scripts/smoke.sh python          # prints PASS / FAIL / SKIP for each API
 ```
 
-`smoke.env` lives at the repository root, is shared with the Rust and TypeScript SDKs, and is ignored by `.gitignore`. Steps that leave a trace (creating a link channel, replacing installed commands) are skipped by default.
+`smoke.env` lives at the repository root, is shared with the Rust and TypeScript SDKs, and is ignored by `.gitignore`. Steps that leave a trace (creating a link channel, replacing installed commands, publishing a post) are skipped by default.
+
+Set `TGG_CIRCLE_ID` to list the topics of a circle. With `TGG_SMOKE_CIRCLE=1` as well, the run uploads one image and publishes a post titled `sdk-smoke` in that circle. Posts have no delete API, so remove it by hand. Each run uses one of the bot's daily image uploads.
 
 ## Development
 
