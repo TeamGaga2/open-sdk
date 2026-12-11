@@ -138,6 +138,7 @@ sent, err := client.SendMessage(ctx, teamgaga.SendMessageParams{
 - `SendMessageParams.AllowUserReactions` 为 nil 时，**服务端禁止用户给该消息添加新表态**。需要允许时应显式设置为 `new(true)`。
 - `BatchSendMessage` 不会返回业务错误。发送失败的频道列在 `BatchSendResult.FailedChannelIDs` 中。一次调用最多处理 10 个频道，其余直接计为失败。
 - `InstallCommands` 是 **全量替换**：传入的命令集合会替换 Bot 当前的全部命令，最多 25 个。命令接口需要 `BotID`，可以从 `GetMe` 获取。
+- `Role.RoleType == teamgaga.RoleTypeBot` 表示机器人身份组。机器人身份组同时带有 `Tags`（原始 JSON，其中包含所属的 `bot_id`），但不能把“`Tags` 非空”当成严格判断：普通身份组创建时也接受 `tags` 值。
 - `User.RegisteredAt` 是 **账号注册时间**，不是用户加入社区的时间。加入时间是 `CommunityJoinedAt`，只有当查询包含社区且用户是成员时才存在。
 - Markdown 方言与 Discord 一致：粗体只支持 `**text**`，`__text__` 是下划线。单个换行就是换行。暂不支持提及用户和身份组。
 
@@ -147,7 +148,7 @@ sent, err := client.SendMessage(ctx, teamgaga.SendMessageParams{
 
 | 接口 | 分页方式 | 停止条件 |
 |---|---|---|
-| `ListMembers`（社区成员） | `Page: n`，页码从 1 开始 | 返回数量小于 `Limit` |
+| `ListMembers`（社区成员） | `Page: n`，以 `after` 发送的 1 起始页码 | 返回数量小于 `Limit` |
 | `ListRoleMembers`（身份组成员） | `After: userId`，传入上一页最后一个成员 | **只在空页时停止。** 服务端会过滤部分用户，所以短页不代表结束 |
 
 - 社区成员顺序不稳定。分页期间若有成员加入或离开，结果可能重复或遗漏。

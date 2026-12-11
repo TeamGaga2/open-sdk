@@ -75,6 +75,43 @@ func TestUserFlexibleFields(t *testing.T) {
 	}
 }
 
+func TestRoleUnmarshal(t *testing.T) {
+	var role Role
+	err := json.Unmarshal([]byte(`{
+		"community_id": "9",
+		"role_id": "3",
+		"name": "helper",
+		"permissions": "0",
+		"type": 4,
+		"tags": "{\"bot_id\":123}"
+	}`), &role)
+	if err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if role.RoleType != RoleTypeBot {
+		t.Errorf("role type = %d, want %d", role.RoleType, RoleTypeBot)
+	}
+	if role.Tags == nil || *role.Tags != `{"bot_id":123}` {
+		t.Errorf("tags = %v", role.Tags)
+	}
+
+	var plain Role
+	err = json.Unmarshal([]byte(`{
+		"community_id": "9",
+		"role_id": "4",
+		"name": "member",
+		"permissions": "0",
+		"type": 0,
+		"tags": null
+	}`), &plain)
+	if err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if plain.Tags != nil {
+		t.Errorf("tags = %v, want nil", plain.Tags)
+	}
+}
+
 func TestPermissionsParsing(t *testing.T) {
 	tests := []struct {
 		input string

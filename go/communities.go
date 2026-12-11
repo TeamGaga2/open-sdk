@@ -28,7 +28,9 @@ type GetCommunityOwnerParams struct {
 // ListMembersParams pages through the community member list.
 type ListMembersParams struct {
 	CommunityID CommunityID
-	// Page starts at 1. Nil means the server default.
+	// Page is the 1-based page number. It is sent as the `after` query
+	// parameter, but the server treats that value as a page number, not a user
+	// ID cursor. Nil means the server default (page 1).
 	Page *uint32
 	// Limit is the page size. Nil means the server default.
 	Limit *uint32

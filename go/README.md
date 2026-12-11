@@ -138,6 +138,7 @@ A few easy mistakes:
 - If `SendMessageParams.AllowUserReactions` is nil, **the server forbids users from adding new reactions** to that message. Set it to `new(true)` when users should be able to react.
 - `BatchSendMessage` does not return a service error. Channels that fail to send are listed in `BatchSendResult.FailedChannelIDs`. One call handles at most 10 channels; the rest are counted as failures immediately.
 - `InstallCommands` is a **full replace**: the command set you pass replaces every command the bot currently has, up to 25. Command APIs need a `BotID`, which you can get from `GetMe`.
+- `Role.RoleType == teamgaga.RoleTypeBot` identifies a bot's identity role. Bot roles also carry `Tags` (the raw JSON, including the owning `bot_id`), but a non-empty `Tags` is not a strict test: ordinary role creation also accepts a `tags` value.
 - `User.RegisteredAt` is the **account registration time**, not the time the user joined the community. Join time is `CommunityJoinedAt`, and it is present only when the query includes a community and the user is a member.
 - The Markdown dialect matches Discord: bold is only `**text**`, and `__text__` is underline. A single newline is a line break. Mentions of users and roles are not supported yet.
 
@@ -147,7 +148,7 @@ List APIs return a single page. You control paging. The two paginated APIs follo
 
 | API | How to page | When to stop |
 |---|---|---|
-| `ListMembers` (community members) | `Page: n`, pages start at 1 | The returned count is less than `Limit` |
+| `ListMembers` (community members) | `Page: n`, a 1-based page number sent as `after` | The returned count is less than `Limit` |
 | `ListRoleMembers` (role members) | `After: userId`, pass the last member of the previous page | **Stop only on an empty page.** The server filters some users, so a short page does not mean you are done |
 
 - Community member order is unstable. If members join or leave while you page, results can repeat or skip people.
