@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A Go Bot SDK for the TeamGaGa open platform. It maps each **Bot API** to a method that takes a `context.Context`, and receives messages and events in real time over a **push connection**. All you need is a Bot Token. The [Rust](../rust), [Python](../python), and [TypeScript](../typescript) SDKs with the same behavior live in the same repository.
 
-- Go 1.26+, standard `net/http` and [`gorilla/websocket`](https://github.com/gorilla/websocket)
+- Go 1.26+, standard `net/http`, [`gorilla/websocket`](https://github.com/gorilla/websocket), and [`golang.org/x/image`](https://pkg.go.dev/golang.org/x/image) for decoding WebP images
 - Constructors return interfaces, so you can mock them and the implementation stays free to change
 - Every blocking operation takes a `context.Context` as its first argument
 - Dependencies such as the HTTP client and logger are injected through `Config`; the SDK reads no global state
@@ -15,7 +15,7 @@ A Go Bot SDK for the TeamGaGa open platform. It maps each **Bot API** to a metho
 The module is served from the company GitLab. Tell Go that the domain is private, then install it and pin a release tag:
 
 ```sh
-GOPRIVATE=git.teamgaga.com go get git.teamgaga.com/teamgaga/server/teamgaga-bot/go@go-v0.1.0
+GOPRIVATE=git.teamgaga.com go get git.teamgaga.com/teamgaga/server/teamgaga-bot/go@go-v0.2.0
 ```
 
 Set it once instead with `go env -w GOPRIVATE=git.teamgaga.com` if you prefer. This keeps the private module away from the public proxy and checksum database. Git must be able to authenticate to `git.teamgaga.com`, for example through a credential helper or `~/.netrc`.
@@ -117,7 +117,7 @@ sent, err := client.SendMessage(ctx, teamgaga.SendMessageParams{
 
 - Arguments are named fields of a parameter struct, so two IDs cannot be swapped by position.
 - If a parameter is invalid, the method returns a `*BuildError` and **no request is sent**. Message length, command count, slot format, and link format are all checked locally. Lengths count Unicode characters, the way the server does.
-- IDs are distinct `uint64` types (`BotID`, `CommunityID`, `ChannelID`, `MessageID`, `UserID`, `RoleID`, `CommandID`), so a channel ID cannot be passed where a message ID belongs. Convert with a plain type conversion: `teamgaga.ChannelID(123)`. They marshal to decimal JSON strings and unmarshal from either a string or a number.
+- IDs are distinct `uint64` types (`BotID`, `CommunityID`, `ChannelID`, `MessageID`, `UserID`, `RoleID`, `CommandID`, `PostID`, `TopicID`), so a channel ID cannot be passed where a message ID belongs. Convert with a plain type conversion: `teamgaga.ChannelID(123)`. They marshal to decimal JSON strings and unmarshal from either a string or a number.
 - Optional fields are pointers; the Go 1.26 `new(expression)` form keeps call sites short.
 
 ### API overview
@@ -130,6 +130,8 @@ sent, err := client.SendMessage(ctx, teamgaga.SendMessageParams{
 | Channels | `ListChannels`, `CreateLinkChannel`, `UpdateLinkChannel` |
 | Messages | `SendMessage`, `SendMarkdownMessage`, `BatchSendMessage`, `GetMessage`, `EditMessage`, `RetractMessage`, `SetReaction`, `SetMessageSlots` |
 | Users | `GetUser`, `SetUserCard`, `DeleteUserCard` |
+| Images | `UploadImage`, `AttachmentFromURL` |
+| Circles | `ListTopics`, `CreatePost` |
 | Slash commands | `InstallCommands`, `UpdateCommand`, `DeleteCommand` |
 | Push | `Push` |
 
@@ -141,6 +143,44 @@ A few easy mistakes:
 - `Role.RoleType == teamgaga.RoleTypeBot` identifies a bot's identity role. Bot roles also carry `Tags` (the raw JSON, including the owning `bot_id`), but a non-empty `Tags` is not a strict test: ordinary role creation also accepts a `tags` value.
 - `User.RegisteredAt` is the **account registration time**, not the time the user joined the community. Join time is `CommunityJoinedAt`, and it is present only when the query includes a community and the user is a member.
 - The Markdown dialect matches Discord: bold is only `**text**`, and `__text__` is underline. A single newline is a line break. Mentions of users and roles are not supported yet.
+
+### Posting to a circle
+
+A circle is a channel that holds posts, so its ID is a `ChannelID`. A post needs a title, a body, and a **cover**. Upload the image, turn it into an attachment, then publish:
+
+```go
+imageBytes, err := os.ReadFile("cover.png")
+if err != nil {
+	log.Fatal(err)
+}
+uploaded, err := client.UploadImage(ctx, teamgaga.UploadImageParams{Image: imageBytes})
+if err != nil {
+	log.Fatal(err)
+}
+picture, err := teamgaga.NewAttachmentFromImageBytes(uploaded.BestURL(), imageBytes)
+if err != nil {
+	log.Fatal(err)
+}
+post, err := client.CreatePost(ctx, teamgaga.CreatePostParams{
+	CircleID:    teamgaga.ChannelID(123),
+	Title:       "Weekly update",
+	Content:     "What changed this week",
+	Cover:       picture, // required
+	Attachments: []teamgaga.Attachment{picture},
+})
+if err != nil {
+	log.Fatal(err)
+}
+log.Println(post.PostID)
+```
+
+- `NewAttachmentFromImageBytes(url, data)` computes the size, MIME type, dimensions, and blur hash from bytes you already hold; it does not download anything. `client.AttachmentFromURL(ctx, url)` downloads the image first. Both return `*ImageError`, whose `Kind` says why it failed, and both decode the whole image; that is why `golang.org/x/image` is a required dependency. `golang.org/x/image` adds WebP decoding on top of the standard library's JPEG and PNG decoders.
+- `UploadedImage.BestURL()` returns the CDN URL when the platform returns one, otherwise the origin URL.
+- **Only JPEG, PNG, and WebP, up to 5 MB.** The format is read from the file header, not the file name. Both limits are checked locally before anything is sent.
+- Every uploaded image is reviewed. A rejected image fails with kind `ServiceKindImageRejected`; a rejected title or body fails `CreatePost` with kind `ServiceKindContentRejected`.
+- **Each bot may upload 10 images per day by default.** Past that, `UploadImage` returns `ServiceKindDailyLimitExceeded` (service code 1012), not `*RateLimitedError`. Retrying the same day will not help.
+- `AttachmentFromURL` requests whatever URL you pass, without the Bot Token. Do not pass a URL supplied by an untrusted user without checking where it points. The download shares the client's request timeout and stops past 5 MB.
+- The cover is required, so a text-only post cannot be published locally. It is not added to `Attachments`; pass it to both to show it inside the post. To file the post under a topic, pass a `TopicID` from `ListTopics`.
 
 ### Pagination
 
@@ -191,8 +231,10 @@ Errors shared by every API are these `SDKError` implementations:
 | `*HTTPStatusError` | An unexpected HTTP status | Yes for 5xx |
 | `*DecodeError` | The response could not be parsed | No |
 | `*ServiceError` | A service error specific to this API | No |
+| `*ImageError` | An image could not be turned into an attachment | Yes for timeout, network, and 5xx |
 
 - Each method's doc comment lists the `ServiceErrorKind` values it can return. **Service codes the SDK does not recognize have kind `ServiceKindUnhandled`**, and keep the original code and the server's message in `Code` and `Message`.
+- `NewAttachmentFromImageBytes` and `AttachmentFromURL` return `*ImageError`, whose `Kind` is one of `ImageErrorInvalidURL`, `ImageErrorTooLarge`, `ImageErrorUnsupportedFormat`, `ImageErrorDecode`, `ImageErrorHTTP`, `ImageErrorTimeout`, or `ImageErrorNetwork`.
 - More kinds may be added later. Keep a default branch when you check `Kind`.
 - Kinds produced by the SDK itself (for example `ServiceKindNotDelivered`) have a nil `Code`.
 
@@ -260,7 +302,7 @@ cp smoke.env.example smoke.env   # fill in the token and the community, channel,
 scripts/smoke.sh go              # prints PASS / FAIL / SKIP for each API
 ```
 
-`smoke.env` lives at the repository root, is shared with the Rust, Python, and TypeScript SDKs, and is ignored by `.gitignore`. Steps that leave a trace (creating a link channel, replacing installed commands) are skipped by default.
+`smoke.env` lives at the repository root, is shared with the Rust, Python, and TypeScript SDKs, and is ignored by `.gitignore`. Steps that leave a trace (creating a link channel, replacing installed commands, uploading an image and publishing a post) are skipped by default. Set `TGG_CIRCLE_ID` to list a circle's topics, and `TGG_SMOKE_CIRCLE=1` to also upload one image and publish one post there; posts cannot be deleted through the API, and each run uses one of the day's image uploads.
 
 ## Development
 
@@ -282,7 +324,7 @@ The module path is `git.teamgaga.com/teamgaga/server/teamgaga-bot/go`. Tag a rel
 - **HTTP message pull** (`GET /v1/messages`). It is mutually exclusive with the push connection. Use the push connection to receive messages.
 - **Developer console and OAuth APIs.** They are outside the bot use case.
 - **Banning a member and clearing message slots.** Both APIs currently fail on every call on the server. They will be added after the server is fixed, and that will not be a breaking change.
-- **Browsers.** The SDK targets Go 1.26+ and uses the standard library plus `gorilla/websocket`.
+- **Browsers.** The SDK targets Go 1.26+ and uses the standard library, `gorilla/websocket`, and `golang.org/x/image`.
 
 ## Known server behavior
 

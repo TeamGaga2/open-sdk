@@ -526,7 +526,11 @@ type BatchSendResult struct {
 	FailedChannelIDs []ChannelID
 }
 
-// Attachment is a message attachment.
+// Attachment is an attachment on a message or a post.
+//
+// For an image, build it with [NewAttachmentFromImageBytes] or
+// [Images.AttachmentFromURL], which fill in the size, MIME type, dimensions, and
+// blur hash.
 type Attachment struct {
 	Filename     string
 	URL          string
@@ -536,6 +540,8 @@ type Attachment struct {
 	Height       *uint32
 	Thumbnail    *string
 	DurationSecs *float32
+	// BlurHash is a blurred preview of an image, shown while it loads.
+	BlurHash *string
 }
 
 // NewAttachment creates an attachment from its required fields.
@@ -552,6 +558,7 @@ type attachmentJSON struct {
 	Height       *uint32  `json:"height,omitempty"`
 	Thumbnail    *string  `json:"thumbnail,omitempty"`
 	DurationSecs *float32 `json:"duration_secs,omitempty"`
+	BlurHash     *string  `json:"blur_hash,omitempty"`
 }
 
 // MarshalJSON emits the wire representation.
@@ -565,6 +572,7 @@ func (a Attachment) MarshalJSON() ([]byte, error) {
 		Height:       a.Height,
 		Thumbnail:    a.Thumbnail,
 		DurationSecs: a.DurationSecs,
+		BlurHash:     a.BlurHash,
 	})
 }
 
@@ -579,6 +587,7 @@ func (a *Attachment) UnmarshalJSON(data []byte) error {
 		Height       *uint32  `json:"height"`
 		Thumbnail    *string  `json:"thumbnail"`
 		DurationSecs *float32 `json:"duration_secs"`
+		BlurHash     *string  `json:"blur_hash"`
 	}
 	if err := json.Unmarshal(data, &w); err != nil {
 		return err
@@ -604,6 +613,141 @@ func (a *Attachment) UnmarshalJSON(data []byte) error {
 		Height:       w.Height,
 		Thumbnail:    w.Thumbnail,
 		DurationSecs: w.DurationSecs,
+		BlurHash:     w.BlurHash,
+	}
+	return nil
+}
+
+// UploadedImage is an image stored by [Images.UploadImage].
+type UploadedImage struct {
+	// URL is the URL of the image at its origin storage.
+	URL string
+	// CloudfrontURL is the CDN URL. It is nil when the platform has no CDN
+	// configured.
+	CloudfrontURL *string
+	// Path is the storage path of the image.
+	Path string
+	// MD5 is the MD5 of the uploaded bytes, in lowercase hex.
+	MD5 string
+}
+
+// BestURL returns the URL to put in an attachment: the CDN URL when there is
+// one, otherwise URL.
+func (u UploadedImage) BestURL() string {
+	if u.CloudfrontURL != nil && *u.CloudfrontURL != "" {
+		return *u.CloudfrontURL
+	}
+	return u.URL
+}
+
+// UnmarshalJSON enforces the required URL field.
+func (u *UploadedImage) UnmarshalJSON(data []byte) error {
+	var w struct {
+		URL           *string `json:"url"`
+		CloudfrontURL *string `json:"cloudfront_url"`
+		Path          string  `json:"path"`
+		MD5           string  `json:"md5"`
+	}
+	if err := json.Unmarshal(data, &w); err != nil {
+		return err
+	}
+	url, err := requiredField(w.URL, "url")
+	if err != nil {
+		return err
+	}
+	*u = UploadedImage{
+		URL:           url,
+		CloudfrontURL: w.CloudfrontURL,
+		Path:          w.Path,
+		MD5:           w.MD5,
+	}
+	return nil
+}
+
+// Topic is a topic in a circle.
+type Topic struct {
+	// TopicID is the topic ID.
+	TopicID TopicID
+	// Name is the topic name.
+	Name string
+	// PostNumber is the number of posts filed under the topic.
+	PostNumber int32
+	// PostPVNumber is the total views of those posts.
+	PostPVNumber int32
+	// PostLikeNumber is the total likes of those posts.
+	PostLikeNumber int32
+	// Position is the sort position within the circle.
+	Position int32
+}
+
+// UnmarshalJSON enforces the required topic_id field.
+func (t *Topic) UnmarshalJSON(data []byte) error {
+	var w struct {
+		TopicID        *TopicID `json:"topic_id"`
+		Name           string   `json:"name"`
+		PostNumber     int32    `json:"post_number"`
+		PostPVNumber   int32    `json:"post_pv_number"`
+		PostLikeNumber int32    `json:"post_like_number"`
+		Position       int32    `json:"position"`
+	}
+	if err := json.Unmarshal(data, &w); err != nil {
+		return err
+	}
+	topicID, err := requiredField(w.TopicID, "topic_id")
+	if err != nil {
+		return err
+	}
+	*t = Topic{
+		TopicID:        topicID,
+		Name:           w.Name,
+		PostNumber:     w.PostNumber,
+		PostPVNumber:   w.PostPVNumber,
+		PostLikeNumber: w.PostLikeNumber,
+		Position:       w.Position,
+	}
+	return nil
+}
+
+// CreatedPost is a newly published post.
+type CreatedPost struct {
+	// PostID is the ID of the new post.
+	PostID PostID
+	// CommunityID is the community the circle belongs to.
+	CommunityID CommunityID
+	// ChannelID is the circle. A circle ID is a channel ID.
+	ChannelID ChannelID
+	// TopicID is the topic the post was filed under.
+	TopicID *TopicID
+}
+
+// UnmarshalJSON enforces the required fields.
+func (p *CreatedPost) UnmarshalJSON(data []byte) error {
+	var w struct {
+		PostID      *PostID      `json:"post_id"`
+		CommunityID *CommunityID `json:"community_id"`
+		ChannelID   *ChannelID   `json:"channel_id"`
+		TopicID     *TopicID     `json:"topic_id"`
+	}
+	if err := json.Unmarshal(data, &w); err != nil {
+		return err
+	}
+	postID, err := requiredField(w.PostID, "post_id")
+	if err != nil {
+		return err
+	}
+	communityID, err := requiredField(w.CommunityID, "community_id")
+	if err != nil {
+		return err
+	}
+	channelID, err := requiredField(w.ChannelID, "channel_id")
+	if err != nil {
+		return err
+	}
+	*p = CreatedPost{
+		PostID:      postID,
+		CommunityID: communityID,
+		ChannelID:   channelID,
+		TopicID:     w.TopicID,
 	}
 	return nil
 }

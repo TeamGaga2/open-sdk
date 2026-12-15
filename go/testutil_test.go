@@ -11,6 +11,12 @@ const testToken = "test-token"
 
 func testClient(t *testing.T, handler http.HandlerFunc) Client {
 	t.Helper()
+	client, _ := testClientWithURL(t, handler)
+	return client
+}
+
+func testClientWithURL(t *testing.T, handler http.HandlerFunc) (Client, string) {
+	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	cfg, err := NewConfig(ConfigOptions{
@@ -24,7 +30,7 @@ func testClient(t *testing.T, handler http.HandlerFunc) Client {
 	if err != nil {
 		t.Fatalf("NewClientWithConfig: %v", err)
 	}
-	return client
+	return client, server.URL
 }
 
 func writeSuccess(t *testing.T, w http.ResponseWriter, data any) {

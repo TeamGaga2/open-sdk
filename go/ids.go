@@ -36,6 +36,12 @@ type RoleID uint64
 // CommandID is a slash-command ID.
 type CommandID uint64
 
+// PostID is a post ID.
+type PostID uint64
+
+// TopicID is a topic ID.
+type TopicID uint64
+
 // Uint64 returns the raw value.
 func (id BotID) Uint64() uint64 { return uint64(id) }
 
@@ -56,6 +62,12 @@ func (id RoleID) Uint64() uint64 { return uint64(id) }
 
 // Uint64 returns the raw value.
 func (id CommandID) Uint64() uint64 { return uint64(id) }
+
+// Uint64 returns the raw value.
+func (id PostID) Uint64() uint64 { return uint64(id) }
+
+// Uint64 returns the raw value.
+func (id TopicID) Uint64() uint64 { return uint64(id) }
 
 // IsZero reports whether the ID is zero.
 func (id BotID) IsZero() bool { return id == 0 }
@@ -78,6 +90,12 @@ func (id RoleID) IsZero() bool { return id == 0 }
 // IsZero reports whether the ID is zero.
 func (id CommandID) IsZero() bool { return id == 0 }
 
+// IsZero reports whether the ID is zero.
+func (id PostID) IsZero() bool { return id == 0 }
+
+// IsZero reports whether the ID is zero.
+func (id TopicID) IsZero() bool { return id == 0 }
+
 // String returns the decimal representation.
 func (id BotID) String() string { return strconv.FormatUint(uint64(id), 10) }
 
@@ -99,6 +117,12 @@ func (id RoleID) String() string { return strconv.FormatUint(uint64(id), 10) }
 // String returns the decimal representation.
 func (id CommandID) String() string { return strconv.FormatUint(uint64(id), 10) }
 
+// String returns the decimal representation.
+func (id PostID) String() string { return strconv.FormatUint(uint64(id), 10) }
+
+// String returns the decimal representation.
+func (id TopicID) String() string { return strconv.FormatUint(uint64(id), 10) }
+
 // MarshalJSON encodes the ID as a decimal string.
 func (id BotID) MarshalJSON() ([]byte, error) { return marshalID(uint64(id)), nil }
 
@@ -119,6 +143,12 @@ func (id RoleID) MarshalJSON() ([]byte, error) { return marshalID(uint64(id)), n
 
 // MarshalJSON encodes the ID as a decimal string.
 func (id CommandID) MarshalJSON() ([]byte, error) { return marshalID(uint64(id)), nil }
+
+// MarshalJSON encodes the ID as a decimal string.
+func (id PostID) MarshalJSON() ([]byte, error) { return marshalID(uint64(id)), nil }
+
+// MarshalJSON encodes the ID as a decimal string.
+func (id TopicID) MarshalJSON() ([]byte, error) { return marshalID(uint64(id)), nil }
 
 // UnmarshalJSON accepts a decimal string or a JSON number.
 func (id *BotID) UnmarshalJSON(data []byte) error {
@@ -187,6 +217,26 @@ func (id *CommandID) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*id = CommandID(v)
+	return nil
+}
+
+// UnmarshalJSON accepts a decimal string or a JSON number.
+func (id *PostID) UnmarshalJSON(data []byte) error {
+	v, err := parseIDJSON(data)
+	if err != nil {
+		return err
+	}
+	*id = PostID(v)
+	return nil
+}
+
+// UnmarshalJSON accepts a decimal string or a JSON number.
+func (id *TopicID) UnmarshalJSON(data []byte) error {
+	v, err := parseIDJSON(data)
+	if err != nil {
+		return err
+	}
+	*id = TopicID(v)
 	return nil
 }
 
