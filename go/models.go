@@ -265,6 +265,17 @@ func (c *Channel) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// Role type values.
+const (
+	RoleTypeNormal   int8 = 0
+	RoleTypeEveryone int8 = 1
+	RoleTypeAdmin    int8 = 2
+	RoleTypeSuper    int8 = 3
+	// RoleTypeBot marks a bot's own role. It is the reliable way to tell bot
+	// roles apart from roles users created.
+	RoleTypeBot int8 = 4
+)
+
 // Role is a role.
 type Role struct {
 	CommunityID CommunityID
@@ -276,6 +287,11 @@ type Role struct {
 	RoleType    int8
 	Mentionable bool
 	Position    int32
+	// Tags is the server's raw tag JSON, for example `{"bot_id":123}`. It is
+	// nil when the role has no tags. Bot roles carry one; ordinary roles
+	// normally do not, but role creation accepts a tags value, so use RoleType
+	// to classify a bot role.
+	Tags *string
 }
 
 // UnmarshalJSON enforces the required fields.
@@ -290,6 +306,7 @@ func (r *Role) UnmarshalJSON(data []byte) error {
 		RoleType    int8         `json:"type"`
 		Mentionable bool         `json:"mentionable"`
 		Position    int32        `json:"position"`
+		Tags        *string      `json:"tags"`
 	}
 	if err := json.Unmarshal(data, &w); err != nil {
 		return err
@@ -320,6 +337,7 @@ func (r *Role) UnmarshalJSON(data []byte) error {
 		RoleType:    w.RoleType,
 		Mentionable: w.Mentionable,
 		Position:    w.Position,
+		Tags:        w.Tags,
 	}
 	return nil
 }
