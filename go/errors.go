@@ -199,6 +199,21 @@ const (
 	ServiceKindInvalidCard ServiceErrorKind = "invalid_card"
 	// ServiceKindInvalidRequest means the parameters are invalid.
 	ServiceKindInvalidRequest ServiceErrorKind = "invalid_request"
+	// ServiceKindInvalidImage means the server did not accept the file: it is
+	// not a JPEG, PNG, or WebP image, or it is larger than 5 MB.
+	ServiceKindInvalidImage ServiceErrorKind = "invalid_image"
+	// ServiceKindImageRejected means the image did not pass content review and
+	// was not stored.
+	ServiceKindImageRejected ServiceErrorKind = "image_rejected"
+	// ServiceKindDailyLimitExceeded means the bot has used up its image uploads
+	// for today. Try again tomorrow.
+	ServiceKindDailyLimitExceeded ServiceErrorKind = "daily_limit_exceeded"
+	// ServiceKindCircleNotFound means the channel does not exist or is not a
+	// circle.
+	ServiceKindCircleNotFound ServiceErrorKind = "circle_not_found"
+	// ServiceKindContentRejected means the title or body of the post did not
+	// pass content review.
+	ServiceKindContentRejected ServiceErrorKind = "content_rejected"
 	// ServiceKindSearchUnavailable means member search failed, or the page is
 	// out of range.
 	ServiceKindSearchUnavailable ServiceErrorKind = "search_unavailable"
@@ -250,6 +265,83 @@ func (e *ServiceError) Error() string {
 
 // Retryable is always false: the server rejected the request itself.
 func (e *ServiceError) Retryable() bool { return false }
+
+// ImageErrorKind names why an image could not be turned into an attachment.
+type ImageErrorKind string
+
+const (
+	// ImageErrorInvalidURL means the URL cannot be parsed, or its scheme is not
+	// http or https.
+	ImageErrorInvalidURL ImageErrorKind = "invalid_url"
+	// ImageErrorTooLarge means the image is larger than 5 MB.
+	ImageErrorTooLarge ImageErrorKind = "too_large"
+	// ImageErrorUnsupportedFormat means the bytes are not a JPEG, PNG, or WebP
+	// image.
+	ImageErrorUnsupportedFormat ImageErrorKind = "unsupported_format"
+	// ImageErrorDecode means the image is damaged and cannot be decoded.
+	ImageErrorDecode ImageErrorKind = "decode"
+	// ImageErrorTimeout means the download timed out.
+	ImageErrorTimeout ImageErrorKind = "timeout"
+	// ImageErrorNetwork means a network error occurred while downloading.
+	ImageErrorNetwork ImageErrorKind = "network"
+	// ImageErrorHTTP means the server hosting the image returned a non-success
+	// HTTP status.
+	ImageErrorHTTP ImageErrorKind = "http"
+)
+
+// ImageError means an image could not be turned into an attachment. It is
+// returned by [NewAttachmentFromImageBytes] and [Images.AttachmentFromURL].
+type ImageError struct {
+	Kind ImageErrorKind
+	// Detail is extra context for invalid_url, decode, and network errors.
+	Detail string
+	// Status is the HTTP status of a failed download. It is set only when Kind
+	// is [ImageErrorHTTP].
+	Status int
+	Cause  error
+}
+
+func (e *ImageError) Error() string {
+	switch e.Kind {
+	case ImageErrorInvalidURL:
+		if e.Detail != "" {
+			return "invalid image url: " + e.Detail
+		}
+		return "invalid image url"
+	case ImageErrorTooLarge:
+		return "image is larger than 5 MB"
+	case ImageErrorUnsupportedFormat:
+		return "only JPEG, PNG, and WebP images are supported"
+	case ImageErrorDecode:
+		if e.Detail != "" {
+			return "failed to decode image: " + e.Detail
+		}
+		return "failed to decode image"
+	case ImageErrorTimeout:
+		return "image download timed out"
+	case ImageErrorNetwork:
+		if e.Detail != "" {
+			return "network error while downloading image: " + e.Detail
+		}
+		return "network error while downloading image"
+	case ImageErrorHTTP:
+		return fmt.Sprintf("image download returned http status %d", e.Status)
+	default:
+		return fmt.Sprintf("invalid image (%s)", e.Kind)
+	}
+}
+
+// Unwrap returns the underlying cause, if any.
+func (e *ImageError) Unwrap() error { return e.Cause }
+
+// Retryable reports whether a timeout, a network error, or a 5xx from the
+// image host might succeed on a retry.
+func (e *ImageError) Retryable() bool {
+	if e.Kind == ImageErrorHTTP {
+		return e.Status >= 500
+	}
+	return e.Kind == ImageErrorTimeout || e.Kind == ImageErrorNetwork
+}
 
 func truncateBody(body []byte) string {
 	if len(body) <= bodyLimit {

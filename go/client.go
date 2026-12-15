@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"strconv"
 	"strings"
@@ -39,6 +41,8 @@ type Client interface {
 	Communities
 	Channels
 	Messages
+	Images
+	Circles
 	Commands
 	Pusher
 }
@@ -83,6 +87,18 @@ type Messages interface {
 	RetractMessage(ctx context.Context, params RetractMessageParams) error
 	SetReaction(ctx context.Context, params SetReactionParams) error
 	SetMessageSlots(ctx context.Context, params SetMessageSlotsParams) error
+}
+
+// Images covers uploading images and building image attachments.
+type Images interface {
+	UploadImage(ctx context.Context, params UploadImageParams) (UploadedImage, error)
+	AttachmentFromURL(ctx context.Context, url string) (Attachment, error)
+}
+
+// Circles covers circle topics and publishing posts.
+type Circles interface {
+	ListTopics(ctx context.Context, params ListTopicsParams) ([]Topic, error)
+	CreatePost(ctx context.Context, params CreatePostParams) (CreatedPost, error)
 }
 
 // Commands covers slash-command installation, update, and deletion.
@@ -154,13 +170,60 @@ func (c *client) do(
 	body any,
 	kinds map[int]ServiceErrorKind,
 ) (json.RawMessage, error) {
-	var payload io.Reader
+	var payload []byte
+	contentType := ""
 	if body != nil {
 		encoded, err := json.Marshal(body)
 		if err != nil {
 			return nil, &BuildError{Field: "body", Reason: "cannot encode request: " + err.Error()}
 		}
-		payload = bytes.NewReader(encoded)
+		payload = encoded
+		contentType = "application/json"
+	}
+	return c.send(ctx, operation, method, path, query, payload, contentType, kinds)
+}
+
+func (c *client) doMultipart(
+	ctx context.Context,
+	operation string,
+	path string,
+	fieldName string,
+	filename string,
+	contentType string,
+	data []byte,
+	kinds map[int]ServiceErrorKind,
+) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	writer := multipart.NewWriter(&buf)
+	header := make(textproto.MIMEHeader)
+	header.Set("Content-Disposition", multipartContentDisposition(fieldName, filename))
+	header.Set("Content-Type", contentType)
+	part, err := writer.CreatePart(header)
+	if err != nil {
+		return nil, &BuildError{Field: "body", Reason: "cannot encode request: " + err.Error()}
+	}
+	if _, err := part.Write(data); err != nil {
+		return nil, &BuildError{Field: "body", Reason: "cannot encode request: " + err.Error()}
+	}
+	if err := writer.Close(); err != nil {
+		return nil, &BuildError{Field: "body", Reason: "cannot encode request: " + err.Error()}
+	}
+	return c.send(ctx, operation, http.MethodPost, path, nil, buf.Bytes(), writer.FormDataContentType(), kinds)
+}
+
+func (c *client) send(
+	ctx context.Context,
+	operation string,
+	method string,
+	path string,
+	query url.Values,
+	payload []byte,
+	contentType string,
+	kinds map[int]ServiceErrorKind,
+) (json.RawMessage, error) {
+	var body io.Reader
+	if payload != nil {
+		body = bytes.NewReader(payload)
 	}
 
 	endpoint := strings.TrimRight(c.config.BaseURL, "/") + "/bot" + path
@@ -175,14 +238,14 @@ func (c *client) do(
 		defer cancel()
 	}
 
-	req, err := http.NewRequestWithContext(requestCtx, method, endpoint, payload)
+	req, err := http.NewRequestWithContext(requestCtx, method, endpoint, body)
 	if err != nil {
 		return nil, mapTransportError(err)
 	}
 	req.Header.Set("Authorization", c.config.Token.authorization())
 	req.Header.Set("User-Agent", UserAgent)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
 	c.config.Logger.Debug("teamgaga request", "method", method, "path", path)
 

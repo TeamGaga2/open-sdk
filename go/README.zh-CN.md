@@ -4,7 +4,7 @@
 
 TeamGaGa 开放平台的 Go Bot SDK。它把每个 **Bot 接口** 映射为一个接收 `context.Context` 的方法，并通过 **推送连接** 实时接收消息和事件。只需要一个 Bot Token。行为一致的 [Rust](../rust)、[Python](../python) 和 [TypeScript](../typescript) SDK 位于同一仓库。
 
-- Go 1.26+，使用标准库 `net/http` 和 [`gorilla/websocket`](https://github.com/gorilla/websocket)
+- Go 1.26+，使用标准库 `net/http`、[`gorilla/websocket`](https://github.com/gorilla/websocket)，以及用于解码 WebP 图片的 [`golang.org/x/image`](https://pkg.go.dev/golang.org/x/image)
 - 构造函数返回接口，便于 mock，也让内部实现可以自由更换
 - 每个可能阻塞的操作都以 `context.Context` 作为第一个参数
 - HTTP 客户端、日志器等依赖通过 `Config` 注入；SDK 不读取全局状态
@@ -15,7 +15,7 @@ TeamGaGa 开放平台的 Go Bot SDK。它把每个 **Bot 接口** 映射为一�
 模块从公司 GitLab 获取。先告诉 Go 该域名是私有模块，再安装并固定发布标签：
 
 ```sh
-GOPRIVATE=git.teamgaga.com go get git.teamgaga.com/teamgaga/server/teamgaga-bot/go@go-v0.1.0
+GOPRIVATE=git.teamgaga.com go get git.teamgaga.com/teamgaga/server/teamgaga-bot/go@go-v0.2.0
 ```
 
 也可以改用 `go env -w GOPRIVATE=git.teamgaga.com` 设置一次。这样私有模块不会经过公共代理和校验数据库。Git 必须能通过凭据助手或 `~/.netrc` 等方式通过 `git.teamgaga.com` 的认证。
@@ -117,7 +117,7 @@ sent, err := client.SendMessage(ctx, teamgaga.SendMessageParams{
 
 - 参数是结构体的命名字段，两个 ID 不会因为位置而被写反。
 - 参数不合法时，方法返回 `*BuildError`，并且 **不会发送请求**。消息长度、命令数量、消息卡槽格式和链接格式都在本地校验。长度按 Unicode 字符数计算，与服务端一致。
-- ID 是彼此独立的 `uint64` 类型（`BotID`、`CommunityID`、`ChannelID`、`MessageID`、`UserID`、`RoleID`、`CommandID`），所以频道 ID 不会被误传到消息 ID 的位置。使用普通类型转换：`teamgaga.ChannelID(123)`。它们序列化为十进制 JSON 字符串，并能从字符串或数字反序列化。
+- ID 是彼此独立的 `uint64` 类型（`BotID`、`CommunityID`、`ChannelID`、`MessageID`、`UserID`、`RoleID`、`CommandID`、`PostID`、`TopicID`），所以频道 ID 不会被误传到消息 ID 的位置。使用普通类型转换：`teamgaga.ChannelID(123)`。它们序列化为十进制 JSON 字符串，并能从字符串或数字反序列化。
 - 可选字段使用指针；Go 1.26 的 `new(表达式)` 写法可以让调用处更简洁。
 
 ### 接口一览
@@ -130,6 +130,8 @@ sent, err := client.SendMessage(ctx, teamgaga.SendMessageParams{
 | 频道 | `ListChannels`、`CreateLinkChannel`、`UpdateLinkChannel` |
 | 消息 | `SendMessage`、`SendMarkdownMessage`、`BatchSendMessage`、`GetMessage`、`EditMessage`、`RetractMessage`、`SetReaction`、`SetMessageSlots` |
 | 用户 | `GetUser`、`SetUserCard`、`DeleteUserCard` |
+| 图片 | `UploadImage`、`AttachmentFromURL` |
+| 圈子 | `ListTopics`、`CreatePost` |
 | 斜杠命令 | `InstallCommands`、`UpdateCommand`、`DeleteCommand` |
 | 推送 | `Push` |
 
@@ -141,6 +143,44 @@ sent, err := client.SendMessage(ctx, teamgaga.SendMessageParams{
 - `Role.RoleType == teamgaga.RoleTypeBot` 表示机器人身份组。机器人身份组同时带有 `Tags`（原始 JSON，其中包含所属的 `bot_id`），但不能把“`Tags` 非空”当成严格判断：普通身份组创建时也接受 `tags` 值。
 - `User.RegisteredAt` 是 **账号注册时间**，不是用户加入社区的时间。加入时间是 `CommunityJoinedAt`，只有当查询包含社区且用户是成员时才存在。
 - Markdown 方言与 Discord 一致：粗体只支持 `**text**`，`__text__` 是下划线。单个换行就是换行。暂不支持提及用户和身份组。
+
+### 在圈子里发布动态
+
+圈子是承载动态的频道，所以它的 ID 是 `ChannelID`。一条动态需要标题、正文和 **封面**。先上传图片，转成附件，再发布：
+
+```go
+imageBytes, err := os.ReadFile("cover.png")
+if err != nil {
+	log.Fatal(err)
+}
+uploaded, err := client.UploadImage(ctx, teamgaga.UploadImageParams{Image: imageBytes})
+if err != nil {
+	log.Fatal(err)
+}
+picture, err := teamgaga.NewAttachmentFromImageBytes(uploaded.BestURL(), imageBytes)
+if err != nil {
+	log.Fatal(err)
+}
+post, err := client.CreatePost(ctx, teamgaga.CreatePostParams{
+	CircleID:    teamgaga.ChannelID(123),
+	Title:       "Weekly update",
+	Content:     "What changed this week",
+	Cover:       picture, // required
+	Attachments: []teamgaga.Attachment{picture},
+})
+if err != nil {
+	log.Fatal(err)
+}
+log.Println(post.PostID)
+```
+
+- `NewAttachmentFromImageBytes(url, data)` 用手里已有的图片字节计算大小、MIME 类型、宽高和模糊哈希，不会下载。`client.AttachmentFromURL(ctx, url)` 会先下载图片。两者都返回 `*ImageError`，由 `Kind` 说明失败原因；两者都会完整解码图片，因此 `golang.org/x/image` 是必选依赖。它在标准库的 JPEG、PNG 解码器之外增加了 WebP 解码。
+- 平台返回 CDN 地址时，`UploadedImage.BestURL()` 优先返回 CDN 地址，否则返回源站地址。
+- **只支持 JPEG、PNG、WebP，且不超过 5 MB。** 格式按文件头识别，不看文件名。两个限制都会在发送前本地校验。
+- 每张上传的图片都会经过审核。被拒绝的图片返回 kind `ServiceKindImageRejected`；被拒绝的标题或正文会让 `CreatePost` 返回 kind `ServiceKindContentRejected`。
+- **每个 Bot 每天默认最多上传 10 张图片。** 超额时 `UploadImage` 返回 `ServiceKindDailyLimitExceeded`（业务码 1012），不是 `*RateLimitedError`。同一天重试没有用。
+- `AttachmentFromURL` 会请求传入的任意 URL，且不会携带 Bot Token。不要直接传入不受信任用户提供的 URL，先确认它指向哪里。下载与普通请求共用超时，超过 5 MB 会停止。
+- 封面必填，因此本地无法发布纯文字动态。封面不会自动加入 `Attachments`；要在正文中也显示它，需要同时传入两处。要把动态归入话题，传入 `ListTopics` 返回的 `TopicID`。
 
 ### 分页
 
@@ -191,8 +231,10 @@ if err != nil {
 | `*HTTPStatusError` | 非预期的 HTTP 状态 | 5xx 时为是 |
 | `*DecodeError` | 响应无法解析 | 否 |
 | `*ServiceError` | 该接口特有的业务错误 | 否 |
+| `*ImageError` | 图片无法转换为附件 | 超时、网络错误和 5xx 时为是 |
 
 - 每个方法的文档注释列出了它可能返回的 `ServiceErrorKind`。**SDK 无法识别的业务码，其 kind 为 `ServiceKindUnhandled`**，原始业务码和服务端消息保留在 `Code` 和 `Message` 中。
+- `NewAttachmentFromImageBytes` 和 `AttachmentFromURL` 返回 `*ImageError`，其 `Kind` 是 `ImageErrorInvalidURL`、`ImageErrorTooLarge`、`ImageErrorUnsupportedFormat`、`ImageErrorDecode`、`ImageErrorHTTP`、`ImageErrorTimeout` 或 `ImageErrorNetwork` 之一。
 - 以后可能增加新的 kind。检查 `Kind` 时请保留 default 分支。
 - SDK 自身产生的 kind（例如 `ServiceKindNotDelivered`）的 `Code` 为 nil。
 
@@ -260,7 +302,7 @@ cp smoke.env.example smoke.env   # fill in the token and the community, channel,
 scripts/smoke.sh go              # prints PASS / FAIL / SKIP for each API
 ```
 
-`smoke.env` 位于仓库根目录，与 Rust、Python、TypeScript SDK 共用，并已被 `.gitignore` 忽略。会产生痕迹的步骤（创建链接频道、替换已安装命令）默认跳过。
+`smoke.env` 位于仓库根目录，与 Rust、Python、TypeScript SDK 共用，并已被 `.gitignore` 忽略。会产生痕迹的步骤（创建链接频道、替换已安装命令、上传图片并发布动态）默认跳过。设置 `TGG_CIRCLE_ID` 会列出该圈子的话题；再设 `TGG_SMOKE_CIRCLE=1` 才会在该圈子上传一张图片并发布一条动态。动态无法通过接口删除，每跑一次还会用掉当天的一次图片上传额度。
 
 ## 开发
 
@@ -282,7 +324,7 @@ go run ./examples/smoke
 - **HTTP 消息拉取**（`GET /v1/messages`）。它与推送连接互斥。接收消息请使用推送连接。
 - **开发者控制台和 OAuth 接口。** 它们不属于 Bot 使用场景。
 - **封禁成员和清除消息卡槽。** 这两个接口目前在服务端每次调用都会失败。服务端修复后才会加入，且不会构成破坏性变更。
-- **浏览器。** SDK 面向 Go 1.26+，只使用标准库和 `gorilla/websocket`。
+- **浏览器。** SDK 面向 Go 1.26+，使用标准库、`gorilla/websocket` 和 `golang.org/x/image`。
 
 ## 已知的服务端行为
 

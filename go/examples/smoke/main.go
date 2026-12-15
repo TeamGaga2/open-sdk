@@ -8,9 +8,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"io"
 	"os"
 	"strconv"
@@ -100,6 +104,7 @@ func main() {
 	user := envID("TGG_USER_ID")
 	role := envID("TGG_ROLE_ID")
 	cardMessage := envID("TGG_CARD_MESSAGE_ID")
+	circle := envID("TGG_CIRCLE_ID")
 	pushWait := uint64(60)
 	if value := envID("TGG_SMOKE_PUSH_WAIT"); value != nil {
 		pushWait = *value
@@ -331,6 +336,44 @@ func main() {
 		r.skip("update_link_channel", "TGG_SMOKE_CREATE_CHANNEL is not 1")
 	}
 
+	// ---- Circles ----
+	if circle != nil {
+		circleID := teamgaga.ChannelID(*circle)
+		topics, err := client.ListTopics(ctx, teamgaga.ListTopicsParams{CircleID: circleID})
+		r.okValue("list_topics", fmt.Sprintf("%d topics", len(topics)), err)
+		if envFlag("TGG_SMOKE_CIRCLE") {
+			imageBytes := smokeImage()
+			uploaded, err := client.UploadImage(ctx, teamgaga.UploadImageParams{Image: imageBytes})
+			if r.okValue("upload_image", uploaded.BestURL(), err) {
+				picture, err := teamgaga.NewAttachmentFromImageBytes(uploaded.BestURL(), imageBytes)
+				if err != nil {
+					r.fail++
+					fmt.Printf("FAIL create_post: building the attachment failed: %v\n", err)
+				} else {
+					post, err := client.CreatePost(ctx, teamgaga.CreatePostParams{
+						CircleID:    circleID,
+						Title:       "sdk-smoke",
+						Content:     "teamgaga-bot smoke post",
+						Cover:       picture,
+						Attachments: []teamgaga.Attachment{picture},
+					})
+					if r.okValue("create_post", post.PostID.String(), err) {
+						fmt.Printf("     there is no delete API for posts; delete post %s by hand\n", post.PostID)
+					}
+				}
+			} else {
+				r.skip("create_post", "upload_image failed")
+			}
+		} else {
+			r.skip("upload_image", "TGG_SMOKE_CIRCLE is not 1")
+			r.skip("create_post", "TGG_SMOKE_CIRCLE is not 1")
+		}
+	} else {
+		for _, name := range []string{"list_topics", "upload_image", "create_post"} {
+			r.skip(name, "TGG_CIRCLE_ID is unset")
+		}
+	}
+
 	// ---- Slash commands ----
 	if envFlag("TGG_SMOKE_COMMANDS") {
 		command := teamgaga.NewCommand("sdk_smoke", teamgaga.CommandTypeApplicationCommand)
@@ -408,6 +451,20 @@ func collectPush(stream teamgaga.PushStream, wait time.Duration, done chan<- pus
 			return
 		}
 	}
+}
+
+func smokeImage() []byte {
+	img := image.NewNRGBA(image.Rect(0, 0, 64, 64))
+	for y := range 64 {
+		for x := range 64 {
+			img.SetNRGBA(x, y, color.NRGBA{R: uint8(x * 4), G: uint8(y * 4), B: 160, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		panic(err)
+	}
+	return buf.Bytes()
 }
 
 func short(value any) string {
