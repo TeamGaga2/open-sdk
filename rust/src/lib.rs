@@ -26,9 +26,6 @@
 //! The SDK covers only Bot APIs authenticated with a Bot Token. It does not include the
 //! developer console, OAuth, or internal APIs.
 //! The SDK does not retry any request by default. See [`SdkError::is_retryable`].
-//!
-//! No open-source license has been approved yet. Until the company approves one, use this
-//! crate only inside the company, as a git dependency. See the readme.
 
 #![warn(missing_docs)]
 
