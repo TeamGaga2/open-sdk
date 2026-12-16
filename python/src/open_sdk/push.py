@@ -4,7 +4,7 @@ connection.
 The SDK handles the handshake, heartbeat replies, and automatic reconnects. You only read
 events in order::
 
-    from teamgaga_bot.push import Message, Reconnecting
+    from open_sdk.push import Message, Reconnecting
 
     async with client.push() as stream:
         async for event in stream:
@@ -74,7 +74,7 @@ __all__ = [
     "Unknown",
 ]
 
-logger = logging.getLogger("teamgaga_bot")
+logger = logging.getLogger("open_sdk")
 
 DEFAULT_IDLE_TIMEOUT = 90.0
 """Seconds with no data before the connection is treated as dead.
@@ -126,7 +126,7 @@ class Message:
     channel_id: ChannelId
     """The channel it is in."""
     channel_type: int
-    """Channel type. Compare with :class:`~teamgaga_bot.models.ChannelType`."""
+    """Channel type. Compare with :class:`~open_sdk.models.ChannelType`."""
     user_id: UserId
     """The sender."""
     community_id: CommunityId | None = None
@@ -535,7 +535,7 @@ class PushStream:
     raises :class:`PushError` from the iteration and ends it. Leaving the context closes the
     connection.
 
-    Create it with :meth:`Client.push() <teamgaga_bot.Client.push>`.
+    Create it with :meth:`Client.push() <open_sdk.Client.push>`.
     """
 
     def __init__(

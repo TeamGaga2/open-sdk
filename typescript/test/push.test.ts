@@ -13,7 +13,7 @@ import {
   type PushEvent,
   PushFilter,
   type PushStream,
-} from "@teamgaga/bot";
+} from "open-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type WebSocket, WebSocketServer } from "ws";
 import {
@@ -254,7 +254,7 @@ describe("push connection", () => {
     const request = server.requests[0];
     expect(request?.url).toBe("/api/bot/ws?filter=im&limit=100");
     expect(request?.headers.authorization).toBe(`Bot ${TOKEN}`);
-    expect(request?.headers["user-agent"]).toMatch(/^teamgaga-bot-typescript\//);
+    expect(request?.headers["user-agent"]).toMatch(/^open-sdk-typescript\//);
   });
 
   it("reconnects after the server closes", async () => {

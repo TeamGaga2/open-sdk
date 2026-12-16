@@ -65,11 +65,11 @@ __all__ = [
     "Client",
 ]
 
-logger = logging.getLogger("teamgaga_bot")
+logger = logging.getLogger("open_sdk")
 
 T = TypeVar("T")
 
-USER_AGENT = f"teamgaga-bot-python/{__version__}"
+USER_AGENT = f"open-sdk-python/{__version__}"
 """User-Agent sent on every request. The gateway WAF returns 403 for requests with no UA."""
 
 MAX_CONTENT_CHARS = 5_000
@@ -1356,14 +1356,14 @@ class Client:
     ) -> PushStream:
         """Create a push connection. It opens when you enter it with ``async with``.
 
-        See :class:`~teamgaga_bot.push.PushStream`.
+        See :class:`~open_sdk.push.PushStream`.
 
         Args:
             filter: Which content to receive. Defaults to messages and events.
             batch_limit: How many items the server pulls at once, from 1 to
-                :data:`~teamgaga_bot.push.MAX_BATCH_LIMIT`. The server decides if unset.
+                :data:`~open_sdk.push.MAX_BATCH_LIMIT`. The server decides if unset.
             idle_timeout: Seconds with no data before the connection is treated as dead and
-                reconnected. Defaults to :data:`~teamgaga_bot.push.DEFAULT_IDLE_TIMEOUT`.
+                reconnected. Defaults to :data:`~open_sdk.push.DEFAULT_IDLE_TIMEOUT`.
         """
         from .push import DEFAULT_IDLE_TIMEOUT, PushFilter, PushStream
 

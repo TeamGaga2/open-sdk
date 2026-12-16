@@ -20,7 +20,7 @@ import (
 	"strconv"
 	"time"
 
-	"git.teamgaga.com/teamgaga/server/teamgaga-bot/go"
+	"github.com/TeamGaga2/open-sdk/go"
 )
 
 type report struct {
@@ -353,7 +353,7 @@ func main() {
 					post, err := client.CreatePost(ctx, teamgaga.CreatePostParams{
 						CircleID:    circleID,
 						Title:       "sdk-smoke",
-						Content:     "teamgaga-bot smoke post",
+						Content:     "open-sdk smoke post",
 						Cover:       picture,
 						Attachments: []teamgaga.Attachment{picture},
 					})

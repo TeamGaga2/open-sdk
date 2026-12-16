@@ -4,18 +4,18 @@ Maps each Bot API to an async method, and provides a push connection that receiv
 and events. All you need is a Bot Token::
 
     import asyncio
-    from teamgaga_bot import Client
+    from open_sdk import Client
 
     async def main() -> None:
         async with Client("your-bot-token") as client:
-            await client.send_message(channel_id=123, content="hello from teamgaga-bot")
+            await client.send_message(channel_id=123, content="hello from open-sdk")
 
     asyncio.run(main())
 
 - Configuration: :class:`Config`
 - API overview: methods on :class:`Client`
-- Error handling: :class:`SdkError` and its subclasses in :mod:`teamgaga_bot.errors`
-- Receiving messages: :mod:`teamgaga_bot.push`
+- Error handling: :class:`SdkError` and its subclasses in :mod:`open_sdk.errors`
+- Receiving messages: :mod:`open_sdk.push`
 
 The SDK covers only Bot APIs authenticated with a Bot Token. It does not include the
 developer console, OAuth, or internal APIs. The SDK does not retry any request. See

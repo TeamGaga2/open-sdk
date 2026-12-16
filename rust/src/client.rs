@@ -12,7 +12,7 @@ use crate::error::{truncate_body, ImageError, SdkError, ServiceError};
 use crate::imaging::MAX_IMAGE_BYTES;
 
 /// User-Agent sent on every request. The gateway WAF returns 403 for requests with no UA.
-pub(crate) const SDK_USER_AGENT: &str = concat!("teamgaga-bot/", env!("CARGO_PKG_VERSION"));
+pub(crate) const SDK_USER_AGENT: &str = concat!("open-sdk/", env!("CARGO_PKG_VERSION"));
 
 /// TeamGaGa Bot client.
 ///
@@ -22,7 +22,7 @@ pub(crate) const SDK_USER_AGENT: &str = concat!("teamgaga-bot/", env!("CARGO_PKG
 ///
 /// ```no_run
 /// # async fn run() -> Result<(), Box<dyn std::error::Error>> {
-/// use teamgaga_bot::Client;
+/// use open_sdk::Client;
 ///
 /// let client = Client::new("your-bot-token")?;
 /// let me = client.get_me().send().await?;

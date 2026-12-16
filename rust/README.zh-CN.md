@@ -1,4 +1,4 @@
-# teamgaga-bot
+# open-sdk
 
 [English](README.md) | 简体中文
 
@@ -11,24 +11,17 @@ TeamGaGa 开放平台的 Rust Bot SDK。它把平台的 **Bot 接口**逐个映�
 
 ## 快速上手
 
-目前只在公司 GitLab 发布，用 git 依赖引用，固定到发布标签：
+用 git 依赖引用，固定到发布标签：
 
 ```toml
 [dependencies]
-teamgaga-bot = { git = "https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git", tag = "v0.2.0" }
+open-sdk = { git = "https://github.com/TeamGaga2/open-sdk.git", tag = "v0.2.0" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-拉取私有仓库需要本机 git 有 git.teamgaga.com 的凭据。若 cargo 报认证失败，在 `~/.cargo/config.toml` 里加上：
-
-```toml
-[net]
-git-fetch-with-cli = true
-```
-
 ```rust
-use teamgaga_bot::push::Event;
-use teamgaga_bot::Client;
+use open_sdk::push::Event;
+use open_sdk::Client;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -67,7 +60,7 @@ TGG_BOT_TOKEN=xxx cargo run --example echo_bot
 
 ```rust
 use std::time::Duration;
-use teamgaga_bot::{Client, Config};
+use open_sdk::{Client, Config};
 
 // 只需 Token，其余取缺省值
 let client = Client::new("your-bot-token")?;
@@ -102,7 +95,7 @@ let client = Client::from_env()?;
 ## 调用接口
 
 ```rust
-use teamgaga_bot::{ChannelId, MessageId};
+use open_sdk::{ChannelId, MessageId};
 
 let sent = client
     .send_message()
@@ -145,8 +138,8 @@ println!("{}", sent.message_id);
 圈子是存放动态的频道，所以它的 ID 就是 `ChannelId`。一条动态需要标题、正文和**封面**。封面和附件都是 `Attachment`，里面带着图片的大小、宽高和模糊哈希：
 
 ```rust
-use teamgaga_bot::model::Attachment;
-use teamgaga_bot::ChannelId;
+use open_sdk::model::Attachment;
+use open_sdk::ChannelId;
 
 let bytes = std::fs::read("cover.jpg")?;
 let uploaded = client.upload_image().image(bytes.clone()).send().await?;
@@ -191,8 +184,8 @@ println!("{}", post.post_id);
 每个接口返回 `Result<T, SdkError<E>>`，`E` 是该接口自己的错误枚举：
 
 ```rust
-use teamgaga_bot::operation::message::GetMessageError;
-use teamgaga_bot::SdkError;
+use open_sdk::operation::message::GetMessageError;
+use open_sdk::SdkError;
 
 match client.get_message().channel_id(c).message_id(m).send().await {
     Ok(message) => println!("{}", message.content),
@@ -230,7 +223,7 @@ SDK 不内置任何重试。发消息、改身份组等写接口没有幂等保�
 ## 推送连接
 
 ```rust
-use teamgaga_bot::push::{Event, PushFilter};
+use open_sdk::push::{Event, PushFilter};
 
 let mut stream = client.push().filter(PushFilter::All).connect().await?;
 while let Some(item) = stream.next().await {
@@ -298,4 +291,4 @@ scripts/smoke.sh rust            # 输出每个接口的 PASS / FAIL / SKIP
 
 采用 [MIT 许可证](../LICENSE)。
 
-目前尚未发布到 crates.io（`Cargo.toml` 里设置了 `publish = false`），请按[快速上手](#快速上手)的方式通过公司 GitLab 以 git 依赖引用。
+目前尚未发布到 crates.io（`Cargo.toml` 里设置了 `publish = false`），请按[快速上手](#快速上手)的方式通过 GitHub 以 git 依赖引用。

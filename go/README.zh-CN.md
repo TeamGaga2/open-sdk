@@ -1,4 +1,4 @@
-# teamgaga-bot (Go)
+# open-sdk (Go)
 
 [English](README.md) | 简体中文
 
@@ -12,13 +12,11 @@ TeamGaGa 开放平台的 Go Bot SDK。它把每个 **Bot 接口** 映射为一�
 
 ## 快速开始
 
-模块从公司 GitLab 获取。先告诉 Go 该域名是私有模块，再安装并固定发布标签：
+模块从 GitHub 获取。安装并固定发布标签：
 
 ```sh
-GOPRIVATE=git.teamgaga.com go get git.teamgaga.com/teamgaga/server/teamgaga-bot/go@go-v0.2.0
+go get github.com/TeamGaga2/open-sdk/go@go-v0.2.0
 ```
-
-也可以改用 `go env -w GOPRIVATE=git.teamgaga.com` 设置一次。这样私有模块不会经过公共代理和校验数据库。Git 必须能通过凭据助手或 `~/.netrc` 等方式通过 `git.teamgaga.com` 的认证。
 
 ```go
 import (
@@ -27,7 +25,7 @@ import (
 	"io"
 	"log"
 
-	teamgaga "git.teamgaga.com/teamgaga/server/teamgaga-bot/go"
+	teamgaga "github.com/TeamGaga2/open-sdk/go"
 )
 
 ctx := context.Background()
@@ -316,7 +314,7 @@ go run ./examples/smoke
 
 ### 发布
 
-模块路径是 `git.teamgaga.com/teamgaga/server/teamgaga-bot/go`。发布时打 `go-v<version>` 标签，使 `go get` 能够解析，并保持 `version.go` 中的 `Version` 一致。
+模块路径是 `github.com/TeamGaga2/open-sdk/go`。发布时打 `go-v<version>` 标签，使 `go get` 能够解析，并保持 `version.go` 中的 `Version` 一致。
 
 ## 不包含的内容
 

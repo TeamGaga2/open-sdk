@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from teamgaga_bot import Client
+from open_sdk import Client
 
 # The dialect matches Discord: bold is only **text**, __text__ is underline,
 # and a single newline is a line break.

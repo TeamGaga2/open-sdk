@@ -4,7 +4,7 @@
 //! TGG_BOT_TOKEN=xxx cargo run --example send_markdown -- <channel_id>
 //! ```
 
-use teamgaga_bot::{ChannelId, Client};
+use open_sdk::{ChannelId, Client};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

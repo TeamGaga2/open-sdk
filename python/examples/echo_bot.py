@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import asyncio
 
-from teamgaga_bot import Client, PushFilter, SdkError
-from teamgaga_bot.push import Message, Reconnected, Reconnecting
+from open_sdk import Client, PushFilter, SdkError
+from open_sdk.push import Message, Reconnected, Reconnecting
 
 
 async def reply(client: Client, message: Message, content: str) -> None:

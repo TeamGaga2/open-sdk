@@ -1,4 +1,4 @@
-# teamgaga-bot (Go)
+# open-sdk (Go)
 
 English | [简体中文](README.zh-CN.md)
 
@@ -12,13 +12,11 @@ A Go Bot SDK for the TeamGaGa open platform. It maps each **Bot API** to a metho
 
 ## Quick start
 
-The module is served from the company GitLab. Tell Go that the domain is private, then install it and pin a release tag:
+The module is served from GitHub. Install it and pin a release tag:
 
 ```sh
-GOPRIVATE=git.teamgaga.com go get git.teamgaga.com/teamgaga/server/teamgaga-bot/go@go-v0.2.0
+go get github.com/TeamGaga2/open-sdk/go@go-v0.2.0
 ```
-
-Set it once instead with `go env -w GOPRIVATE=git.teamgaga.com` if you prefer. This keeps the private module away from the public proxy and checksum database. Git must be able to authenticate to `git.teamgaga.com`, for example through a credential helper or `~/.netrc`.
 
 ```go
 import (
@@ -27,7 +25,7 @@ import (
 	"io"
 	"log"
 
-	teamgaga "git.teamgaga.com/teamgaga/server/teamgaga-bot/go"
+	teamgaga "github.com/TeamGaga2/open-sdk/go"
 )
 
 ctx := context.Background()
@@ -316,7 +314,7 @@ go run ./examples/smoke
 
 ### Releasing
 
-The module path is `git.teamgaga.com/teamgaga/server/teamgaga-bot/go`. Tag a release `go-v<version>` so `go get` can resolve it, and keep `Version` in `version.go` in sync.
+The module path is `github.com/TeamGaga2/open-sdk/go`. Tag a release `go-v<version>` so `go get` can resolve it, and keep `Version` in `version.go` in sync.
 
 ## What is not included
 

@@ -764,7 +764,7 @@ impl CommandOption {
 /// A slash-command definition, used to install and update commands.
 ///
 /// ```
-/// use teamgaga_bot::model::{Command, CommandOption, CommandOptionType, CommandType};
+/// use open_sdk::model::{Command, CommandOption, CommandOptionType, CommandType};
 ///
 /// let command = Command::new("roll", CommandType::ApplicationCommand)
 ///     .description("Roll a die")

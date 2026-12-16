@@ -7,10 +7,10 @@ use std::io::Cursor;
 use common::{fail, ok, setup};
 use image::{ImageFormat, Rgb, RgbImage};
 use serde_json::json;
-use teamgaga_bot::model::Attachment;
-use teamgaga_bot::operation::circle::{CreatePostError, ListTopicsError};
-use teamgaga_bot::operation::upload::UploadImageError;
-use teamgaga_bot::{
+use open_sdk::model::Attachment;
+use open_sdk::operation::circle::{CreatePostError, ListTopicsError};
+use open_sdk::operation::upload::UploadImageError;
+use open_sdk::{
     BuildError, ChannelId, CommunityId, ImageError, PostId, RoleId, SdkError, TopicId, UserId,
 };
 use wiremock::matchers::{body_json, method, path, query_param, query_param_is_missing};

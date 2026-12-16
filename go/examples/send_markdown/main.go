@@ -10,7 +10,7 @@ import (
 	"os"
 	"strconv"
 
-	"git.teamgaga.com/teamgaga/server/teamgaga-bot/go"
+	"github.com/TeamGaga2/open-sdk/go"
 )
 
 func main() {

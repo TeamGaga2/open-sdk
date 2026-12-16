@@ -17,7 +17,7 @@ import {
   type PushStream,
   SdkError,
   ServiceError,
-} from "@teamgaga/bot";
+} from "open-sdk";
 import sharp from "sharp";
 
 function short(value: unknown): string {

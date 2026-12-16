@@ -11,7 +11,7 @@ import httpx
 import pytest
 from PIL import Image
 
-from teamgaga_bot import (
+from open_sdk import (
     Attachment,
     BuildError,
     Client,
@@ -23,7 +23,7 @@ from teamgaga_bot import (
     Topic,
     UploadedImage,
 )
-from teamgaga_bot._imaging import Format, blur_hash, filename_for, sniff
+from open_sdk._imaging import Format, blur_hash, filename_for, sniff
 
 from .conftest import FakeServer, fail, ok
 
@@ -273,7 +273,7 @@ async def test_attachment_from_url_downloads_without_the_bot_token(server: FakeS
     assert request.method == "GET"
     assert str(request.url) == url
     assert "authorization" not in request.headers
-    assert request.headers["user-agent"].startswith("teamgaga-bot-python/")
+    assert request.headers["user-agent"].startswith("open-sdk-python/")
 
 
 async def test_attachment_from_url_rejects_bad_urls(server: FakeServer) -> None:

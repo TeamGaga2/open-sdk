@@ -3,8 +3,8 @@
 //! The SDK handles the handshake, heartbeat replies, and automatic reconnects. You only read [`Event`]s in order:
 //!
 //! ```no_run
-//! # async fn run(client: teamgaga_bot::Client) -> Result<(), Box<dyn std::error::Error>> {
-//! use teamgaga_bot::push::Event;
+//! # async fn run(client: open_sdk::Client) -> Result<(), Box<dyn std::error::Error>> {
+//! use open_sdk::push::Event;
 //!
 //! let mut stream = client.push().connect().await?;
 //! while let Some(item) = stream.next().await {

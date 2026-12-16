@@ -4,9 +4,9 @@
 //! TGG_BOT_TOKEN=xxx cargo run --example register_commands
 //! ```
 
-use teamgaga_bot::model::{Command, CommandOption, CommandOptionType, CommandType};
-use teamgaga_bot::push::{Event, PushFilter};
-use teamgaga_bot::Client;
+use open_sdk::model::{Command, CommandOption, CommandOptionType, CommandType};
+use open_sdk::push::{Event, PushFilter};
+use open_sdk::Client;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

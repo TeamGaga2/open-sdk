@@ -12,7 +12,7 @@ import {
   Token,
   UnauthorizedError,
   USER_AGENT,
-} from "@teamgaga/bot";
+} from "open-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeServer, fail, ok, TOKEN } from "./helpers.js";
 
@@ -91,7 +91,7 @@ describe("HTTP core", () => {
     await server.client().getMe();
     expect(server.last.headers.get("authorization")).toBe(`Bot ${TOKEN}`);
     expect(server.last.headers.get("user-agent")).toBe(USER_AGENT);
-    expect(USER_AGENT).toMatch(/^teamgaga-bot-typescript\/\d+\.\d+\.\d+$/);
+    expect(USER_AGENT).toMatch(/^open-sdk-typescript\/\d+\.\d+\.\d+$/);
   });
 
   it("maps the token and app-disabled codes and statuses to shared errors", async () => {

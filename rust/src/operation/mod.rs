@@ -3,8 +3,8 @@
 //! Each API is a method on [`Client`](crate::Client). Set parameters with the builder, then call `send()`:
 //!
 //! ```no_run
-//! # async fn run(client: teamgaga_bot::Client) -> Result<(), Box<dyn std::error::Error>> {
-//! use teamgaga_bot::ChannelId;
+//! # async fn run(client: open_sdk::Client) -> Result<(), Box<dyn std::error::Error>> {
+//! use open_sdk::ChannelId;
 //!
 //! let sent = client
 //!     .send_message()

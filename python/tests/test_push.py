@@ -11,9 +11,9 @@ from contextlib import asynccontextmanager
 import pytest
 from websockets.asyncio.server import ServerConnection, serve
 
-from teamgaga_bot import Client, PushError, PushErrorKind, PushFilter, PushStream
-from teamgaga_bot import push as push_module
-from teamgaga_bot.push import (
+from open_sdk import Client, PushError, PushErrorKind, PushFilter, PushStream
+from open_sdk import push as push_module
+from open_sdk.push import (
     Event,
     InteractionCreate,
     MemberJoin,
@@ -237,7 +237,7 @@ async def test_receives_messages_and_events_and_answers_heartbeat() -> None:
         assert request is not None
         assert request.path == "/api/bot/ws?filter=im&limit=100"
         assert request.headers["Authorization"] == f"Bot {TOKEN}"
-        assert request.headers["User-Agent"].startswith("teamgaga-bot-python/")
+        assert request.headers["User-Agent"].startswith("open-sdk-python/")
 
 
 @pytest.mark.anyio

@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from teamgaga_bot import Client
+from open_sdk import Client
 
 PAGE_SIZE = 50
 

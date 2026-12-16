@@ -1,4 +1,4 @@
-# teamgaga-bot (TypeScript)
+# open-sdk (TypeScript)
 
 English | [简体中文](README.zh-CN.md)
 
@@ -12,21 +12,18 @@ A TypeScript Bot SDK for the TeamGaGa open platform. It maps each **Bot API** to
 
 ## Quick start
 
-The package is published to the company GitLab npm registry. Point the `@teamgaga` scope at it once, in your project's `.npmrc`:
-
-```ini
-@teamgaga:registry=https://git.teamgaga.com/api/v4/packages/npm/
-//git.teamgaga.com/api/v4/packages/npm/:_authToken=${GITLAB_TOKEN}
-```
-
-`GITLAB_TOKEN` is a GitLab personal or deploy token with the `read_api` scope. Then install it:
+Install it from git:
 
 ```sh
-npm install @teamgaga/bot
+pnpm add "github:TeamGaga2/open-sdk#typescript-v0.2.0&path:typescript"
+```
+
+```sh
+npm install open-sdk
 ```
 
 ```ts
-import { Client } from "@teamgaga/bot";
+import { Client } from "open-sdk";
 
 const client = new Client({ token: "your-bot-token" });
 const stream = client.push();
@@ -55,7 +52,7 @@ TGG_BOT_TOKEN=xxx npx tsx examples/echo_bot.ts
 ## Configuration
 
 ```ts
-import { Client, Config } from "@teamgaga/bot";
+import { Client, Config } from "open-sdk";
 
 // Token only; everything else uses defaults
 const client = new Client("your-bot-token");
@@ -147,7 +144,7 @@ A post lives in a circle and needs a title, a body, and a **cover**. Upload the 
 
 ```ts
 import { readFile } from "node:fs/promises";
-import { attachmentFromImageBytes } from "@teamgaga/bot";
+import { attachmentFromImageBytes } from "open-sdk";
 
 const bytes = await readFile("cat.png");
 const uploaded = await client.uploadImage({ image: bytes });
@@ -176,7 +173,7 @@ console.log(post.postId);
 Every failure rejects with a subclass of `SdkError`. A failure specific to one API is a `ServiceError` whose `kind` names the reason:
 
 ```ts
-import { SdkError, ServiceError, ServiceErrorKind } from "@teamgaga/bot";
+import { SdkError, ServiceError, ServiceErrorKind } from "open-sdk";
 
 try {
   const message = await client.getMessage({ channelId, messageId });
@@ -219,7 +216,7 @@ The SDK never retries on its own. Write APIs such as sending a message or changi
 ## Push connection
 
 ```ts
-import { PushError, PushFilter } from "@teamgaga/bot";
+import { PushError, PushFilter } from "open-sdk";
 
 const stream = client.push({ filter: PushFilter.All });
 await stream.connect();
@@ -319,4 +316,4 @@ These are current platform behaviors. The SDK already handles them on the client
 
 Licensed under the [MIT License](../LICENSE).
 
-The package is not published to the public npm registry. Install it from the company GitLab, as shown in [Quick start](#quick-start).
+The package is not published to npm. Install it from git, as shown in [Quick start](#quick-start).

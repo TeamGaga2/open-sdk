@@ -4,8 +4,8 @@
 //! TGG_BOT_TOKEN=xxx cargo run --example echo_bot
 //! ```
 
-use teamgaga_bot::push::{Event, PushFilter};
-use teamgaga_bot::Client;
+use open_sdk::push::{Event, PushFilter};
+use open_sdk::Client;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

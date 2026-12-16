@@ -18,7 +18,7 @@ from typing import Any, TypeVar
 
 from PIL import Image
 
-from teamgaga_bot import (
+from open_sdk import (
     Attachment,
     Client,
     Command,
@@ -30,7 +30,7 @@ from teamgaga_bot import (
     ServiceError,
     UserCard,
 )
-from teamgaga_bot.push import Event, Message
+from open_sdk.push import Event, Message
 
 T = TypeVar("T")
 

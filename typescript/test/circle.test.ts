@@ -11,7 +11,7 @@ import {
   MAX_IMAGE_BYTES,
   ServiceError,
   ServiceErrorKind,
-} from "@teamgaga/bot";
+} from "open-sdk";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
 import { BASE_URL, FakeServer, fail, ok, TOKEN } from "./helpers.js";
@@ -320,7 +320,7 @@ describe("attachmentFromUrl", () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]).not.toHaveProperty("authorization");
     expect(JSON.stringify(seen[0])).not.toContain(TOKEN);
-    expect(seen[0]?.["user-agent"]).toMatch(/^teamgaga-bot-typescript\//);
+    expect(seen[0]?.["user-agent"]).toMatch(/^open-sdk-typescript\//);
   });
 
   it("rejects URLs that are not http or https without a request", async () => {

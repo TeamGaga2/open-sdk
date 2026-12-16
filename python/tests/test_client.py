@@ -9,7 +9,7 @@ import logging
 import httpx
 import pytest
 
-from teamgaga_bot import (
+from open_sdk import (
     DEFAULT_BASE_URL,
     DEFAULT_TIMEOUT,
     AppDisabledError,
@@ -51,7 +51,7 @@ def test_rejects_bad_input() -> None:
 
 
 def test_warns_without_api_prefix(caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.WARNING, logger="teamgaga_bot"):
+    with caplog.at_level(logging.WARNING, logger="open_sdk"):
         Config("t", base_url="https://open.teamgaga.com")
     assert "/api" in caplog.text
 
@@ -83,7 +83,7 @@ async def test_sends_bot_token_and_user_agent(server: FakeServer) -> None:
     async with server.client() as client:
         await client.get_me()
     assert server.last.headers["authorization"] == f"Bot {TOKEN}"
-    assert server.last.headers["user-agent"] == f"teamgaga-bot-python/{__version__}"
+    assert server.last.headers["user-agent"] == f"open-sdk-python/{__version__}"
 
 
 @pytest.mark.anyio

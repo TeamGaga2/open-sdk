@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 import pytest
 
-from teamgaga_bot import (
+from open_sdk import (
     Attachment,
     BatchSendResult,
     BuildError,

@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
 use serde_json::{json, Value};
-use teamgaga_bot::{Client, Config};
+use open_sdk::{Client, Config};
 use wiremock::{MockServer, ResponseTemplate};
 
 pub const TOKEN: &str = "test-token";

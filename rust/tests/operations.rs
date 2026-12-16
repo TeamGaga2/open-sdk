@@ -6,22 +6,22 @@ use std::time::Duration;
 
 use common::{fail, ok, setup};
 use serde_json::json;
-use teamgaga_bot::model::{
+use open_sdk::model::{
     Attachment, ChannelType, Command, CommandOption, CommandOptionType, CommandType,
     InviteCodeState, MessageType, UserCard, VisibleLevel,
 };
-use teamgaga_bot::operation::channel::{CreateLinkChannelError, UpdateLinkChannelError};
-use teamgaga_bot::operation::command::{
+use open_sdk::operation::channel::{CreateLinkChannelError, UpdateLinkChannelError};
+use open_sdk::operation::command::{
     DeleteCommandError, InstallCommandsError, UpdateCommandError,
 };
-use teamgaga_bot::operation::community::{
+use open_sdk::operation::community::{
     ListMembersError, MuteMemberError, UnmuteMemberError, UpdateMemberRolesError,
 };
-use teamgaga_bot::operation::message::{
+use open_sdk::operation::message::{
     GetMessageError, SendMarkdownMessageError, SendMessageError, SetMessageSlotsError,
 };
-use teamgaga_bot::operation::user::{DeleteUserCardError, SetUserCardError};
-use teamgaga_bot::{
+use open_sdk::operation::user::{DeleteUserCardError, SetUserCardError};
+use open_sdk::{
     BotId, BuildError, ChannelId, CommandId, CommunityId, MessageId, RoleId, SdkError, UserId,
 };
 use wiremock::matchers::{body_json, method, path, query_param, query_param_is_missing};

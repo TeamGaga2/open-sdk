@@ -16,7 +16,7 @@ __all__ = [
     "Token",
 ]
 
-logger = logging.getLogger("teamgaga_bot")
+logger = logging.getLogger("open_sdk")
 
 DEFAULT_BASE_URL = "https://open.teamgaga.com/api"
 """Default service URL: production.

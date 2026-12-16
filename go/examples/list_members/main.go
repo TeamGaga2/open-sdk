@@ -11,7 +11,7 @@ import (
 	"os"
 	"strconv"
 
-	"git.teamgaga.com/teamgaga/server/teamgaga-bot/go"
+	"github.com/TeamGaga2/open-sdk/go"
 )
 
 const pageSize uint32 = 50

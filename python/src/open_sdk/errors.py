@@ -255,8 +255,8 @@ _IMAGE_MESSAGES = {
 class ImageError(Exception):
     """An image could not be turned into an attachment.
 
-    Raised by :meth:`Attachment.from_image_bytes <teamgaga_bot.models.Attachment.from_image_bytes>`
-    and :meth:`Client.attachment_from_url <teamgaga_bot.client.Client.attachment_from_url>`.
+    Raised by :meth:`Attachment.from_image_bytes <open_sdk.models.Attachment.from_image_bytes>`
+    and :meth:`Client.attachment_from_url <open_sdk.client.Client.attachment_from_url>`.
     It is not an :class:`SdkError`: no Bot API call is involved.
     """
 

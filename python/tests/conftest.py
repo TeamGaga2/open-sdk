@@ -8,7 +8,7 @@ from typing import Any
 import httpx
 import pytest
 
-from teamgaga_bot import Client
+from open_sdk import Client
 
 TOKEN = "test-token"
 BASE_URL = "http://teamgaga.test/api"

@@ -141,7 +141,7 @@ export class Config {
     this.logger = options.logger ?? defaultLogger;
     if (!url.endsWith("/api")) {
       this.logger.warn(
-        `teamgaga-bot: baseUrl ${url} does not end with \`/api\`; ` +
+        `open-sdk: baseUrl ${url} does not end with \`/api\`; ` +
           "the gateway only forwards requests under `/api`",
       );
     }

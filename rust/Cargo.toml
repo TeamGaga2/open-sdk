@@ -1,14 +1,14 @@
 [package]
-name = "teamgaga-bot"
+name = "open-sdk"
 version = "0.2.0"
 edition = "2021"
 description = "Typed client and push connection for the TeamGaGa open-platform Bot APIs"
 readme = "README.md"
-repository = "https://git.teamgaga.com/teamgaga/server/teamgaga-bot"
+repository = "https://github.com/TeamGaga2/open-sdk"
 keywords = ["teamgaga", "bot", "sdk"]
 categories = ["api-bindings", "asynchronous"]
 license = "MIT"
-# Not published to crates.io yet; depend on it by git from the company GitLab.
+# Not published to crates.io yet; depend on it by git from GitHub.
 publish = false
 
 [dependencies]

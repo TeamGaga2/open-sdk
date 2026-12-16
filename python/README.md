@@ -1,4 +1,4 @@
-# teamgaga-bot (Python)
+# open-sdk (Python)
 
 English | [简体中文](README.zh-CN.md)
 
@@ -12,21 +12,19 @@ A Python Bot SDK for the TeamGaGa open platform. It maps each **Bot API** to an 
 
 ## Quick start
 
-The package is published only on the company GitLab for now. Install it from git and pin a release tag:
+Install it from git and pin a release tag:
 
 ```sh
-pip install "teamgaga-bot @ git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git@python-v0.2.0#subdirectory=python"
+pip install "open-sdk @ git+https://github.com/TeamGaga2/open-sdk.git@python-v0.2.0#subdirectory=python"
 # or, with uv
-uv add "teamgaga-bot @ git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git@python-v0.2.0#subdirectory=python"
+uv add "open-sdk @ git+https://github.com/TeamGaga2/open-sdk.git@python-v0.2.0#subdirectory=python"
 ```
-
-Fetching the private repository requires git credentials for git.teamgaga.com on this machine.
 
 ```python
 import asyncio
 
-from teamgaga_bot import Client
-from teamgaga_bot.push import Message
+from open_sdk import Client
+from open_sdk.push import Message
 
 
 async def main() -> None:
@@ -57,7 +55,7 @@ TGG_BOT_TOKEN=xxx uv run python examples/echo_bot.py
 ## Configuration
 
 ```python
-from teamgaga_bot import Client, Config
+from open_sdk import Client, Config
 
 # Token only; everything else uses defaults
 client = Client("your-bot-token")
@@ -83,7 +81,7 @@ client = Client.from_config(Config.from_env())
 | Request timeout `timeout` | 30 seconds | — |
 | Connect timeout `connect_timeout` | 10 seconds | — |
 
-- **The service URL must include the `/api` prefix.** The gateway only forwards requests under that path. Keep it when you set a custom URL, or the SDK logs a warning on the `teamgaga_bot` logger.
+- **The service URL must include the `/api` prefix.** The gateway only forwards requests under that path. Keep it when you set a custom URL, or the SDK logs a warning on the `open_sdk` logger.
 - The SDK does not ship a built-in test-environment URL. Set one yourself when talking to a test environment.
 - The token never appears in `repr`, logs, or error messages.
 - Pass `transport=` (an `httpx.AsyncBaseTransport`) to route through a proxy or to mock the server in tests.
@@ -147,7 +145,7 @@ A post in a circle needs a title, a body, and a cover. Upload the image, turn it
 ```python
 from pathlib import Path
 
-from teamgaga_bot import Attachment
+from open_sdk import Attachment
 
 data = Path("cover.png").read_bytes()
 uploaded = await client.upload_image(image=data)
@@ -176,7 +174,7 @@ print(post.post_id)
 Every failure raises a subclass of `SdkError`. A failure specific to one API is a `ServiceError` whose `kind` names the reason:
 
 ```python
-from teamgaga_bot import SdkError, ServiceError, ServiceErrorKind
+from open_sdk import SdkError, ServiceError, ServiceErrorKind
 
 try:
     message = await client.get_message(channel_id=c, message_id=m)
@@ -218,8 +216,8 @@ The SDK never retries on its own. Write APIs such as sending a message or changi
 ## Push connection
 
 ```python
-from teamgaga_bot import PushError, PushFilter
-from teamgaga_bot.push import (
+from open_sdk import PushError, PushFilter
+from open_sdk.push import (
     InteractionCreate,
     MemberJoin,
     Message,
@@ -313,4 +311,4 @@ These are current platform behaviors. The SDK already handles them on the client
 
 Licensed under the [MIT License](../LICENSE).
 
-The package is not published to PyPI yet. Install it from the company GitLab, as shown in [Quick start](#quick-start).
+The package is not published to PyPI yet. Install it from GitHub, as shown in [Quick start](#quick-start).

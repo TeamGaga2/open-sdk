@@ -1,4 +1,4 @@
-import { Client, type ClientOptions } from "@teamgaga/bot";
+import { Client, type ClientOptions } from "open-sdk";
 
 export const TOKEN = "test-token";
 export const BASE_URL = "http://teamgaga.test/api";

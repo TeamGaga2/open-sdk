@@ -1,4 +1,4 @@
-# teamgaga-bot
+# open-sdk
 
 English | [简体中文](README.zh-CN.md)
 
@@ -8,8 +8,8 @@ Bot SDKs for the TeamGaGa open platform. Each SDK maps every **Bot API** to a me
 |---|---|---|---|
 | Rust | [`rust/`](rust) | git dependency, tag `v*` | [README](rust/README.md) |
 | Python | [`python/`](python) | `pip install` from git, tag `python-v*` | [README](python/README.md) |
-| TypeScript | [`typescript/`](typescript) | `npm install @teamgaga/bot` from the GitLab npm registry, tag `typescript-v*` | [README](typescript/README.md) |
-| Go | [`go/`](go) | `go get git.teamgaga.com/teamgaga/server/teamgaga-bot/go`, tag `go-v*` | [README](go/README.md) |
+| TypeScript | [`typescript/`](typescript) | pnpm add from git, tag `typescript-v*` | [README](typescript/README.md) |
+| Go | [`go/`](go) | `go get github.com/TeamGaga2/open-sdk/go`, tag `go-v*` | [README](go/README.md) |
 
 All four SDKs cover the same Bot APIs and behave the same way: the same local validation, the same mapping from service codes to errors, the same push reconnect and idle rules, and no automatic retries. When the platform changes, update all of them together.
 
@@ -18,7 +18,7 @@ All four SDKs cover the same Bot APIs and behave the same way: the same local va
 ```text
 .
 ├── rust/               Rust crate (Cargo.toml, src, tests, examples)
-├── python/             Python package (pyproject.toml, src/teamgaga_bot, tests, examples)
+├── python/             Python package (pyproject.toml, src/open_sdk, tests, examples)
 ├── typescript/         TypeScript package (package.json, src, test, examples)
 ├── go/                 Go module (go.mod, *.go, examples)
 ├── scripts/smoke.sh    Run one SDK's smoke test against a real environment

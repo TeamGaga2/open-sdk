@@ -1,4 +1,4 @@
-module git.teamgaga.com/teamgaga/server/teamgaga-bot/go
+module github.com/TeamGaga2/open-sdk/go
 
 go 1.26.0
 

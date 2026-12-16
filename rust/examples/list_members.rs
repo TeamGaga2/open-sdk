@@ -4,7 +4,7 @@
 //! TGG_BOT_TOKEN=xxx cargo run --example list_members -- <community_id> [role_id]
 //! ```
 
-use teamgaga_bot::{Client, CommunityId, RoleId};
+use open_sdk::{Client, CommunityId, RoleId};
 
 const PAGE_SIZE: u32 = 50;
 

@@ -69,7 +69,7 @@ import { type PushOptions, PushStream } from "./push.js";
 import { VERSION } from "./version.js";
 
 /** User-Agent sent on every request. The gateway WAF returns 403 for requests with no UA. */
-export const USER_AGENT = `teamgaga-bot-typescript/${VERSION}`;
+export const USER_AGENT = `open-sdk-typescript/${VERSION}`;
 
 /** Maximum body length of a normal message or an edit, in characters. */
 export const MAX_CONTENT_CHARS = 5_000;

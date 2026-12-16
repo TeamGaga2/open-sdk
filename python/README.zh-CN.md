@@ -1,4 +1,4 @@
-# teamgaga-bot (Python)
+# open-sdk (Python)
 
 [English](README.md) | 简体中文
 
@@ -12,21 +12,19 @@ TeamGaGa 开放平台的 Python Bot SDK。它把平台的 **Bot 接口**逐个�
 
 ## 快速上手
 
-目前只在公司 GitLab 发布，从 git 安装，固定到发布标签：
+从 git 安装，固定到发布标签：
 
 ```sh
-pip install "teamgaga-bot @ git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git@python-v0.2.0#subdirectory=python"
+pip install "open-sdk @ git+https://github.com/TeamGaga2/open-sdk.git@python-v0.2.0#subdirectory=python"
 # 或者用 uv
-uv add "teamgaga-bot @ git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git@python-v0.2.0#subdirectory=python"
+uv add "open-sdk @ git+https://github.com/TeamGaga2/open-sdk.git@python-v0.2.0#subdirectory=python"
 ```
-
-拉取私有仓库需要本机 git 有 git.teamgaga.com 的凭据。
 
 ```python
 import asyncio
 
-from teamgaga_bot import Client
-from teamgaga_bot.push import Message
+from open_sdk import Client
+from open_sdk.push import Message
 
 
 async def main() -> None:
@@ -57,7 +55,7 @@ TGG_BOT_TOKEN=xxx uv run python examples/echo_bot.py
 ## 配置
 
 ```python
-from teamgaga_bot import Client, Config
+from open_sdk import Client, Config
 
 # 只给 Token，其余用缺省值
 client = Client("your-bot-token")
@@ -83,7 +81,7 @@ client = Client.from_config(Config.from_env())
 | 请求超时 `timeout` | 30 秒 | — |
 | 连接超时 `connect_timeout` | 10 秒 | — |
 
-- **服务地址必须带 `/api` 前缀**，网关只转发这个路径下的请求。自定义地址时请保留它，否则 SDK 会在 `teamgaga_bot` logger 上打一条告警日志。
+- **服务地址必须带 `/api` 前缀**，网关只转发这个路径下的请求。自定义地址时请保留它，否则 SDK 会在 `open_sdk` logger 上打一条告警日志。
 - SDK 不内置测试环境地址，连测试环境时请自行设置。
 - Token 不会出现在 `repr`、日志和错误信息里。
 - 传 `transport=`（一个 `httpx.AsyncBaseTransport`）可以走代理，或在测试里模拟服务端。
@@ -147,7 +145,7 @@ print(sent.message_id)
 ```python
 from pathlib import Path
 
-from teamgaga_bot import Attachment
+from open_sdk import Attachment
 
 data = Path("cover.png").read_bytes()
 uploaded = await client.upload_image(image=data)
@@ -176,7 +174,7 @@ print(post.post_id)
 所有失败都抛出 `SdkError` 的子类。某个接口特有的失败是 `ServiceError`，它的 `kind` 标明原因：
 
 ```python
-from teamgaga_bot import SdkError, ServiceError, ServiceErrorKind
+from open_sdk import SdkError, ServiceError, ServiceErrorKind
 
 try:
     message = await client.get_message(channel_id=c, message_id=m)
@@ -218,8 +216,8 @@ SDK 不内置任何重试。发消息、改身份组等写接口没有幂等保�
 ## 推送连接
 
 ```python
-from teamgaga_bot import PushError, PushFilter
-from teamgaga_bot.push import (
+from open_sdk import PushError, PushFilter
+from open_sdk.push import (
     InteractionCreate,
     MemberJoin,
     Message,
@@ -313,4 +311,4 @@ uv run mypy             # 对 src 和 examples 做严格类型检查
 
 采用 [MIT 许可证](../LICENSE)。
 
-目前尚未发布到 PyPI，请按[快速上手](#快速上手)的方式从公司 GitLab 安装。
+目前尚未发布到 PyPI，请按[快速上手](#快速上手)的方式从 GitHub 安装。

@@ -1,5 +1,5 @@
 {
-  "name": "@teamgaga/bot",
+  "name": "open-sdk",
   "version": "0.2.0",
   "description": "Typed async client and push connection for the TeamGaGa open-platform Bot APIs",
   "license": "MIT",
@@ -10,7 +10,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://git.teamgaga.com/teamgaga/server/teamgaga-bot.git",
+    "url": "git+https://github.com/TeamGaga2/open-sdk.git",
     "directory": "typescript"
   },
   "type": "module",
@@ -32,9 +32,6 @@
   "sideEffects": false,
   "engines": {
     "node": ">=22"
-  },
-  "publishConfig": {
-    "registry": "https://git.teamgaga.com/api/v4/projects/teamgaga%2Fserver%2Fteamgaga-bot/packages/npm/"
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",

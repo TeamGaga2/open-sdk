@@ -1,4 +1,4 @@
-# teamgaga-bot (TypeScript)
+# open-sdk (TypeScript)
 
 [English](README.md) | 简体中文
 
@@ -12,21 +12,18 @@ TeamGaGa 开放平台的 TypeScript Bot SDK。它把平台的 **Bot 接口**逐�
 
 ## 快速上手
 
-包发布在公司 GitLab 的 npm 仓库。先在项目的 `.npmrc` 里把 `@teamgaga` 作用域指过去（只需配置一次）：
-
-```ini
-@teamgaga:registry=https://git.teamgaga.com/api/v4/packages/npm/
-//git.teamgaga.com/api/v4/packages/npm/:_authToken=${GITLAB_TOKEN}
-```
-
-`GITLAB_TOKEN` 是带 `read_api` 权限的 GitLab 个人令牌或部署令牌。然后安装：
+从 git 安装：
 
 ```sh
-npm install @teamgaga/bot
+pnpm add "github:TeamGaga2/open-sdk#typescript-v0.2.0&path:typescript"
+```
+
+```sh
+npm install open-sdk
 ```
 
 ```ts
-import { Client } from "@teamgaga/bot";
+import { Client } from "open-sdk";
 
 const client = new Client({ token: "your-bot-token" });
 const stream = client.push();
@@ -55,7 +52,7 @@ TGG_BOT_TOKEN=xxx npx tsx examples/echo_bot.ts
 ## 配置
 
 ```ts
-import { Client, Config } from "@teamgaga/bot";
+import { Client, Config } from "open-sdk";
 
 // 只给 Token，其余用缺省值
 const client = new Client("your-bot-token");
@@ -147,7 +144,7 @@ console.log(sent.messageId);
 
 ```ts
 import { readFile } from "node:fs/promises";
-import { attachmentFromImageBytes } from "@teamgaga/bot";
+import { attachmentFromImageBytes } from "open-sdk";
 
 const bytes = await readFile("cat.png");
 const uploaded = await client.uploadImage({ image: bytes });
@@ -176,7 +173,7 @@ console.log(post.postId);
 所有失败都以 `SdkError` 的子类拒绝。某个接口特有的失败是 `ServiceError`，它的 `kind` 标明原因：
 
 ```ts
-import { SdkError, ServiceError, ServiceErrorKind } from "@teamgaga/bot";
+import { SdkError, ServiceError, ServiceErrorKind } from "open-sdk";
 
 try {
   const message = await client.getMessage({ channelId, messageId });
@@ -219,7 +216,7 @@ SDK 不内置任何重试。发消息、改身份组等写接口没有幂等保�
 ## 推送连接
 
 ```ts
-import { PushError, PushFilter } from "@teamgaga/bot";
+import { PushError, PushFilter } from "open-sdk";
 
 const stream = client.push({ filter: PushFilter.All });
 await stream.connect();
@@ -319,4 +316,4 @@ npm publish   # 会先自动构建；发布地址取自 publishConfig
 
 采用 [MIT 许可证](../LICENSE)。
 
-目前没有发布到公共 npm 仓库，请按[快速上手](#快速上手)的方式从公司 GitLab 安装。
+目前没有发布到 npm 仓库，请按[快速上手](#快速上手)的方式从 git 安装。

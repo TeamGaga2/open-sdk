@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 
-from teamgaga_bot import (
+from open_sdk import (
     Client,
     Command,
     CommandChoice,
@@ -16,7 +16,7 @@ from teamgaga_bot import (
     CommandType,
     PushFilter,
 )
-from teamgaga_bot.push import InteractionCreate
+from open_sdk.push import InteractionCreate
 
 
 async def main() -> None:

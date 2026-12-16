@@ -410,7 +410,7 @@ class Attachment:
     """An attachment on a message or a post.
 
     For an image, build it with :meth:`from_image_bytes` or
-    :meth:`Client.attachment_from_url <teamgaga_bot.client.Client.attachment_from_url>`, which
+    :meth:`Client.attachment_from_url <open_sdk.client.Client.attachment_from_url>`, which
     fill in the size, MIME type, dimensions, and blur hash.
     """
 
@@ -436,7 +436,7 @@ class Attachment:
     @classmethod
     def from_image_bytes(cls, url: str, data: bytes) -> Attachment:
         """Build an attachment for an image whose bytes you already have, such as one you just
-        uploaded with :meth:`Client.upload_image <teamgaga_bot.client.Client.upload_image>`.
+        uploaded with :meth:`Client.upload_image <open_sdk.client.Client.upload_image>`.
 
         ``url`` is where the image is hosted. It is not downloaded. The size, MIME type,
         dimensions, and blur hash are computed from ``data``. The file name is the last path
@@ -490,7 +490,7 @@ class Attachment:
 
 @dataclass(frozen=True)
 class UploadedImage:
-    """An image stored by :meth:`Client.upload_image <teamgaga_bot.client.Client.upload_image>`."""
+    """An image stored by :meth:`Client.upload_image <open_sdk.client.Client.upload_image>`."""
 
     url: str
     """URL of the image at its origin storage."""

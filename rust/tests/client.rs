@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use common::{fail, ok, setup, TOKEN};
 use serde_json::json;
-use teamgaga_bot::{Client, Config, SdkError};
+use open_sdk::{Client, Config, SdkError};
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -18,7 +18,7 @@ async fn sends_bot_token_and_user_agent() {
         .and(header("authorization", format!("Bot {TOKEN}").as_str()))
         .and(header(
             "user-agent",
-            concat!("teamgaga-bot/", env!("CARGO_PKG_VERSION")),
+            concat!("open-sdk/", env!("CARGO_PKG_VERSION")),
         ))
         .respond_with(ok(json!({"bot_id": "1", "name": "b", "permissions": "0"})))
         .expect(1)

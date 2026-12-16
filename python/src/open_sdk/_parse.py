@@ -1,7 +1,7 @@
 """Helpers that read loosely typed JSON from the server into strict Python values.
 
 Every helper raises :class:`ParseError` on a value it cannot accept. The HTTP core turns that
-into :class:`~teamgaga_bot.errors.DecodeError`; the push connection turns it into an
+into :class:`~open_sdk.errors.DecodeError`; the push connection turns it into an
 ``Unknown`` event.
 """
 
