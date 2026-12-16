@@ -3,7 +3,7 @@
  *
  * TGG_BOT_TOKEN=xxx npx tsx examples/list_members.ts <community_id> [role_id]
  */
-import { Client, type UserId } from "open-sdk";
+import { Client, type UserId } from "@teamgaga/open-sdk";
 
 const PAGE_SIZE = 50;
 

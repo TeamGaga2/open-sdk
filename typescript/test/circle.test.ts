@@ -11,7 +11,7 @@ import {
   MAX_IMAGE_BYTES,
   ServiceError,
   ServiceErrorKind,
-} from "open-sdk";
+} from "@teamgaga/open-sdk";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
 import { BASE_URL, FakeServer, fail, ok, TOKEN } from "./helpers.js";

@@ -12,7 +12,7 @@ import {
   Token,
   UnauthorizedError,
   USER_AGENT,
-} from "open-sdk";
+} from "@teamgaga/open-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeServer, fail, ok, TOKEN } from "./helpers.js";
 

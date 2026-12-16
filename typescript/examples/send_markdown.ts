@@ -3,7 +3,7 @@
  *
  * TGG_BOT_TOKEN=xxx npx tsx examples/send_markdown.ts <channel_id>
  */
-import { Client } from "open-sdk";
+import { Client } from "@teamgaga/open-sdk";
 
 // The dialect matches Discord: bold is only **text**, __text__ is underline,
 // and a single newline is a line break.

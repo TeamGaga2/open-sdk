@@ -13,7 +13,7 @@ import {
   type PushEvent,
   PushFilter,
   type PushStream,
-} from "open-sdk";
+} from "@teamgaga/open-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type WebSocket, WebSocketServer } from "ws";
 import {

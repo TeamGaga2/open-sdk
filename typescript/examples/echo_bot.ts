@@ -3,7 +3,7 @@
  *
  * TGG_BOT_TOKEN=xxx npx tsx examples/echo_bot.ts
  */
-import { Client, PushFilter, type PushMessage, SdkError } from "open-sdk";
+import { Client, PushFilter, type PushMessage, SdkError } from "@teamgaga/open-sdk";
 
 async function reply(client: Client, message: PushMessage, content: string): Promise<void> {
   try {

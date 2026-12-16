@@ -5,7 +5,7 @@
  * and events. All you need is a Bot Token:
  *
  * ```ts
- * import { Client } from "open-sdk";
+ * import { Client } from "@teamgaga/open-sdk";
  *
  * const client = new Client({ token: "your-bot-token" });
  * await client.sendMessage({ channelId: "123", content: "hello from open-sdk" });

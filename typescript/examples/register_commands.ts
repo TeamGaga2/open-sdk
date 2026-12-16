@@ -3,7 +3,7 @@
  *
  * TGG_BOT_TOKEN=xxx npx tsx examples/register_commands.ts
  */
-import { Client, CommandOptionType, CommandType, PushFilter } from "open-sdk";
+import { Client, CommandOptionType, CommandType, PushFilter } from "@teamgaga/open-sdk";
 
 const client = Client.fromEnv();
 // Command API paths include the application ID, which is the bot ID.

@@ -12,18 +12,20 @@ TeamGaGa 开放平台的 TypeScript Bot SDK。它把平台的 **Bot 接口**逐�
 
 ## 快速上手
 
-从 git 安装：
+从 npm 安装：
+
+```sh
+npm install @teamgaga/open-sdk
+```
+
+或者从 git 安装：
 
 ```sh
 pnpm add "github:TeamGaga2/open-sdk#typescript-v0.2.0&path:typescript"
 ```
 
-```sh
-npm install open-sdk
-```
-
 ```ts
-import { Client } from "open-sdk";
+import { Client } from "@teamgaga/open-sdk";
 
 const client = new Client({ token: "your-bot-token" });
 const stream = client.push();
@@ -52,7 +54,7 @@ TGG_BOT_TOKEN=xxx npx tsx examples/echo_bot.ts
 ## 配置
 
 ```ts
-import { Client, Config } from "open-sdk";
+import { Client, Config } from "@teamgaga/open-sdk";
 
 // 只给 Token，其余用缺省值
 const client = new Client("your-bot-token");
@@ -144,7 +146,7 @@ console.log(sent.messageId);
 
 ```ts
 import { readFile } from "node:fs/promises";
-import { attachmentFromImageBytes } from "open-sdk";
+import { attachmentFromImageBytes } from "@teamgaga/open-sdk";
 
 const bytes = await readFile("cat.png");
 const uploaded = await client.uploadImage({ image: bytes });
@@ -173,7 +175,7 @@ console.log(post.postId);
 所有失败都以 `SdkError` 的子类拒绝。某个接口特有的失败是 `ServiceError`，它的 `kind` 标明原因：
 
 ```ts
-import { SdkError, ServiceError, ServiceErrorKind } from "open-sdk";
+import { SdkError, ServiceError, ServiceErrorKind } from "@teamgaga/open-sdk";
 
 try {
   const message = await client.getMessage({ channelId, messageId });
@@ -216,7 +218,7 @@ SDK 不内置任何重试。发消息、改身份组等写接口没有幂等保�
 ## 推送连接
 
 ```ts
-import { PushError, PushFilter } from "open-sdk";
+import { PushError, PushFilter } from "@teamgaga/open-sdk";
 
 const stream = client.push({ filter: PushFilter.All });
 await stream.connect();
@@ -283,11 +285,11 @@ npm run build           # 编译到 dist/
 
 ### 发布
 
-同时修改 `package.json` 和 `src/version.ts` 里的版本号，给提交打上 `typescript-v<版本号>` 标签，再用有项目包仓库写权限的令牌发布：
+同时修改 `package.json` 和 `src/version.ts` 里的版本号，给提交打上 `typescript-v<版本号>` 标签，之后手动发布到公共 npm（包名 `@teamgaga/open-sdk`；发布前先用有 `@teamgaga` 范围发布权限的 npm 账号登录）：
 
 ```sh
 cd typescript
-npm publish   # 会先自动构建；发布地址取自 publishConfig
+npm publish --access public   # 会先自动构建
 ```
 
 ## 不包含的内容
@@ -316,4 +318,4 @@ npm publish   # 会先自动构建；发布地址取自 publishConfig
 
 采用 [MIT 许可证](../LICENSE)。
 
-目前没有发布到 npm 仓库，请按[快速上手](#快速上手)的方式从 git 安装。
+请按[快速上手](#快速上手)的方式从 npm 或 git 安装。

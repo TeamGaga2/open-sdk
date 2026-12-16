@@ -1,5 +1,5 @@
 {
-  "name": "open-sdk",
+  "name": "@teamgaga/open-sdk",
   "version": "0.2.0",
   "description": "Typed async client and push connection for the TeamGaGa open-platform Bot APIs",
   "license": "MIT",

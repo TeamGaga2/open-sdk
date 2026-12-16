@@ -16,7 +16,7 @@ import {
   ServiceErrorKind,
   UnauthorizedError,
   VisibleLevel,
-} from "open-sdk";
+} from "@teamgaga/open-sdk";
 import { describe, expect, it } from "vitest";
 import { FakeServer, fail, ok } from "./helpers.js";
 
@@ -536,7 +536,7 @@ describe("routes", () => {
   });
 
   it("covers every API", async () => {
-    const { Client } = await import("open-sdk");
+    const { Client } = await import("@teamgaga/open-sdk");
     const methods = Object.getOwnPropertyNames(Client.prototype).filter(
       (name) => name !== "constructor" && name !== "push" && name !== "toString",
     );

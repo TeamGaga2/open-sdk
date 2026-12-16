@@ -12,18 +12,20 @@ A TypeScript Bot SDK for the TeamGaGa open platform. It maps each **Bot API** to
 
 ## Quick start
 
-Install it from git:
+Install it from npm:
+
+```sh
+npm install @teamgaga/open-sdk
+```
+
+Or install it from git:
 
 ```sh
 pnpm add "github:TeamGaga2/open-sdk#typescript-v0.2.0&path:typescript"
 ```
 
-```sh
-npm install open-sdk
-```
-
 ```ts
-import { Client } from "open-sdk";
+import { Client } from "@teamgaga/open-sdk";
 
 const client = new Client({ token: "your-bot-token" });
 const stream = client.push();
@@ -52,7 +54,7 @@ TGG_BOT_TOKEN=xxx npx tsx examples/echo_bot.ts
 ## Configuration
 
 ```ts
-import { Client, Config } from "open-sdk";
+import { Client, Config } from "@teamgaga/open-sdk";
 
 // Token only; everything else uses defaults
 const client = new Client("your-bot-token");
@@ -144,7 +146,7 @@ A post lives in a circle and needs a title, a body, and a **cover**. Upload the 
 
 ```ts
 import { readFile } from "node:fs/promises";
-import { attachmentFromImageBytes } from "open-sdk";
+import { attachmentFromImageBytes } from "@teamgaga/open-sdk";
 
 const bytes = await readFile("cat.png");
 const uploaded = await client.uploadImage({ image: bytes });
@@ -173,7 +175,7 @@ console.log(post.postId);
 Every failure rejects with a subclass of `SdkError`. A failure specific to one API is a `ServiceError` whose `kind` names the reason:
 
 ```ts
-import { SdkError, ServiceError, ServiceErrorKind } from "open-sdk";
+import { SdkError, ServiceError, ServiceErrorKind } from "@teamgaga/open-sdk";
 
 try {
   const message = await client.getMessage({ channelId, messageId });
@@ -216,7 +218,7 @@ The SDK never retries on its own. Write APIs such as sending a message or changi
 ## Push connection
 
 ```ts
-import { PushError, PushFilter } from "open-sdk";
+import { PushError, PushFilter } from "@teamgaga/open-sdk";
 
 const stream = client.push({ filter: PushFilter.All });
 await stream.connect();
@@ -283,11 +285,11 @@ npm run build           # compile to dist/
 
 ### Releasing
 
-Bump `version` in `package.json` and `src/version.ts`, tag the commit `typescript-v<version>`, then publish with a token that can write to the project's package registry:
+Bump `version` in `package.json` and `src/version.ts`, tag the commit `typescript-v<version>`, then publish manually to the public npm registry as `@teamgaga/open-sdk` (log in first with an npm account that can publish to the `@teamgaga` scope):
 
 ```sh
 cd typescript
-npm publish   # runs the build first; the registry comes from publishConfig
+npm publish --access public   # runs the build first
 ```
 
 ## What is not included
@@ -316,4 +318,4 @@ These are current platform behaviors. The SDK already handles them on the client
 
 Licensed under the [MIT License](../LICENSE).
 
-The package is not published to npm. Install it from git, as shown in [Quick start](#quick-start).
+Install it from npm or git, as shown in [Quick start](#quick-start).
