@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/teamgaga-open-sdk-icon.svg" width="96" height="96" alt="TeamGaGa Open SDK" />
+</p>
+
 # open-sdk
 
 English | [简体中文](README.zh-CN.md)
@@ -24,6 +28,7 @@ All four SDKs cover the same Bot APIs and behave the same way: the same local va
 ├── scripts/smoke.sh    Run one SDK's smoke test against a real environment
 ├── smoke.env.example   Smoke-test settings shared by every SDK
 ├── docs/adr/           Decisions that are hard to reverse, and why they were made
+├── assets/             Project icon used in the READMEs
 ├── GLOSSARY.md         Canonical terms for code, docs, and every README
 └── LICENSE
 ```
