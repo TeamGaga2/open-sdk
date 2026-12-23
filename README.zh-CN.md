@@ -10,7 +10,7 @@ TeamGaGa 开放平台的 Bot SDK。每个 SDK 都把平台的 **Bot 接口**逐�
 
 | SDK | 目录 | 安装 | 文档 |
 |---|---|---|---|
-| Rust | [`rust/`](rust) | git 依赖，标签 `v*` | [README](rust/README.zh-CN.md) |
+| Rust | [`rust/`](rust) | `cargo add tgg-open-sdk`，标签 `v*` | [README](rust/README.zh-CN.md) |
 | Python | [`python/`](python) | 从 git `pip install`，标签 `python-v*` | [README](python/README.zh-CN.md) |
 | TypeScript | [`typescript/`](typescript) | `npm install @teamgaga/open-sdk`，标签 `typescript-v*` | [README](typescript/README.zh-CN.md) |
 | Go | [`go/`](go) | `go get github.com/TeamGaga2/open-sdk/go`，标签 `go-v*` | [README](go/README.zh-CN.md) |

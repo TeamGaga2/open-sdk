@@ -7,9 +7,9 @@
 use std::fmt::Debug;
 use std::time::Duration;
 
-use open_sdk::model::{Attachment, Command, CommandType, UserCard};
-use open_sdk::push::{Event, PushFilter};
-use open_sdk::{
+use tgg_open_sdk::model::{Attachment, Command, CommandType, UserCard};
+use tgg_open_sdk::push::{Event, PushFilter};
+use tgg_open_sdk::{
     ChannelId, Client, CommandId, CommunityId, MessageId, RoleId, SdkError, UserId,
 };
 
@@ -533,7 +533,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 .create_post()
                                 .circle_id(circle)
                                 .title("sdk-smoke")
-                                .content("open-sdk smoke post")
+                                .content("tgg-open-sdk smoke post")
                                 .cover(picture.clone())
                                 .attachment(picture)
                                 .send()

@@ -6,22 +6,22 @@ use std::time::Duration;
 
 use common::{fail, ok, setup};
 use serde_json::json;
-use open_sdk::model::{
+use tgg_open_sdk::model::{
     Attachment, ChannelType, Command, CommandOption, CommandOptionType, CommandType,
     InviteCodeState, MessageType, UserCard, VisibleLevel,
 };
-use open_sdk::operation::channel::{CreateLinkChannelError, UpdateLinkChannelError};
-use open_sdk::operation::command::{
+use tgg_open_sdk::operation::channel::{CreateLinkChannelError, UpdateLinkChannelError};
+use tgg_open_sdk::operation::command::{
     DeleteCommandError, InstallCommandsError, UpdateCommandError,
 };
-use open_sdk::operation::community::{
+use tgg_open_sdk::operation::community::{
     ListMembersError, MuteMemberError, UnmuteMemberError, UpdateMemberRolesError,
 };
-use open_sdk::operation::message::{
+use tgg_open_sdk::operation::message::{
     GetMessageError, SendMarkdownMessageError, SendMessageError, SetMessageSlotsError,
 };
-use open_sdk::operation::user::{DeleteUserCardError, SetUserCardError};
-use open_sdk::{
+use tgg_open_sdk::operation::user::{DeleteUserCardError, SetUserCardError};
+use tgg_open_sdk::{
     BotId, BuildError, ChannelId, CommandId, CommunityId, MessageId, RoleId, SdkError, UserId,
 };
 use wiremock::matchers::{body_json, method, path, query_param, query_param_is_missing};

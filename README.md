@@ -10,7 +10,7 @@ Bot SDKs for the TeamGaGa open platform. Each SDK maps every **Bot API** to a me
 
 | SDK | Directory | Install | Docs |
 |---|---|---|---|
-| Rust | [`rust/`](rust) | git dependency, tag `v*` | [README](rust/README.md) |
+| Rust | [`rust/`](rust) | `cargo add tgg-open-sdk`, tag `v*` | [README](rust/README.md) |
 | Python | [`python/`](python) | `pip install` from git, tag `python-v*` | [README](python/README.md) |
 | TypeScript | [`typescript/`](typescript) | `npm install @teamgaga/open-sdk`, tag `typescript-v*` | [README](typescript/README.md) |
 | Go | [`go/`](go) | `go get github.com/TeamGaga2/open-sdk/go`, tag `go-v*` | [README](go/README.md) |

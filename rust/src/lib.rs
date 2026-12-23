@@ -4,7 +4,7 @@
 //! that receives messages and events. All you need is a Bot Token:
 //!
 //! ```no_run
-//! use open_sdk::{ChannelId, Client};
+//! use tgg_open_sdk::{ChannelId, Client};
 //!
 //! # async fn run() -> Result<(), Box<dyn std::error::Error>> {
 //! let client = Client::new("your-bot-token")?;
@@ -12,7 +12,7 @@
 //! client
 //!     .send_message()
 //!     .channel_id(ChannelId::new(123))
-//!     .content("hello from open-sdk")
+//!     .content("hello from tgg-open-sdk")
 //!     .send()
 //!     .await?;
 //! # Ok(()) }

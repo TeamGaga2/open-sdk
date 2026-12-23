@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
-use open_sdk::push::{Event, PushError, PushFilter};
-use open_sdk::{ChannelId, Client, Config};
+use tgg_open_sdk::push::{Event, PushError, PushFilter};
+use tgg_open_sdk::{ChannelId, Client, Config};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
@@ -62,7 +62,7 @@ async fn reject(listener: &TcpListener, status_line: &str, body: &str) {
     tcp.shutdown().await.unwrap();
 }
 
-async fn next_event(stream: &mut open_sdk::push::PushStream) -> Event {
+async fn next_event(stream: &mut tgg_open_sdk::push::PushStream) -> Event {
     tokio::time::timeout(Duration::from_secs(10), stream.next())
         .await
         .expect("timed out waiting for an event")

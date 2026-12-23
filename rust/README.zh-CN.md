@@ -1,8 +1,8 @@
-# open-sdk
+# tgg-open-sdk
 
 [English](README.md) | 简体中文
 
-TeamGaGa 开放平台的 Rust Bot SDK。它把平台的 **Bot 接口**逐个映射为可以直接调用的方法，并通过**推送连接**实时接收消息和事件。只需一个 Bot Token。同一仓库里还有行为一致的 [Python SDK](../python) 和 [TypeScript SDK](../typescript)。
+TeamGaGa 开放平台的 Rust Bot SDK。它把平台的 **Bot 接口**逐个映射为可以直接调用的方法，并通过**推送连接**实时接收消息和事件。只需一个 Bot Token。同一仓库里还有行为一致的 [Python SDK](https://github.com/TeamGaga2/open-sdk/tree/develop/python) 和 [TypeScript SDK](https://github.com/TeamGaga2/open-sdk/tree/develop/typescript)。
 
 - 只提供 async 接口，基于 tokio 与 reqwest，TLS 使用 rustls
 - 一个 `Client` 内部持有一个 HTTP 连接池，可 `clone` 共享
@@ -11,17 +11,17 @@ TeamGaGa 开放平台的 Rust Bot SDK。它把平台的 **Bot 接口**逐个映�
 
 ## 快速上手
 
-用 git 依赖引用，固定到发布标签：
+从 crates.io 安装：
 
 ```toml
 [dependencies]
-open-sdk = { git = "https://github.com/TeamGaga2/open-sdk.git", tag = "v0.2.0" }
+tgg-open-sdk = "0.2.0"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
 ```rust
-use open_sdk::push::Event;
-use open_sdk::Client;
+use tgg_open_sdk::push::Event;
+use tgg_open_sdk::Client;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -60,7 +60,7 @@ TGG_BOT_TOKEN=xxx cargo run --example echo_bot
 
 ```rust
 use std::time::Duration;
-use open_sdk::{Client, Config};
+use tgg_open_sdk::{Client, Config};
 
 // 只需 Token，其余取缺省值
 let client = Client::new("your-bot-token")?;
@@ -95,7 +95,7 @@ let client = Client::from_env()?;
 ## 调用接口
 
 ```rust
-use open_sdk::{ChannelId, MessageId};
+use tgg_open_sdk::{ChannelId, MessageId};
 
 let sent = client
     .send_message()
@@ -138,8 +138,8 @@ println!("{}", sent.message_id);
 圈子是存放动态的频道，所以它的 ID 就是 `ChannelId`。一条动态需要标题、正文和**封面**。封面和附件都是 `Attachment`，里面带着图片的大小、宽高和模糊哈希：
 
 ```rust
-use open_sdk::model::Attachment;
-use open_sdk::ChannelId;
+use tgg_open_sdk::model::Attachment;
+use tgg_open_sdk::ChannelId;
 
 let bytes = std::fs::read("cover.jpg")?;
 let uploaded = client.upload_image().image(bytes.clone()).send().await?;
@@ -184,8 +184,8 @@ println!("{}", post.post_id);
 每个接口返回 `Result<T, SdkError<E>>`，`E` 是该接口自己的错误枚举：
 
 ```rust
-use open_sdk::operation::message::GetMessageError;
-use open_sdk::SdkError;
+use tgg_open_sdk::operation::message::GetMessageError;
+use tgg_open_sdk::SdkError;
 
 match client.get_message().channel_id(c).message_id(m).send().await {
     Ok(message) => println!("{}", message.content),
@@ -223,7 +223,7 @@ SDK 不内置任何重试。发消息、改身份组等写接口没有幂等保�
 ## 推送连接
 
 ```rust
-use open_sdk::push::{Event, PushFilter};
+use tgg_open_sdk::push::{Event, PushFilter};
 
 let mut stream = client.push().filter(PushFilter::All).connect().await?;
 while let Some(item) = stream.next().await {
@@ -289,6 +289,4 @@ scripts/smoke.sh rust            # 输出每个接口的 PASS / FAIL / SKIP
 
 ## 许可证
 
-采用 [MIT 许可证](../LICENSE)。
-
-目前尚未发布到 crates.io（`Cargo.toml` 里设置了 `publish = false`），请按[快速上手](#快速上手)的方式通过 GitHub 以 git 依赖引用。
+采用 [MIT 许可证](https://github.com/TeamGaga2/open-sdk/blob/develop/LICENSE)。

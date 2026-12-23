@@ -1,5 +1,5 @@
 [package]
-name = "open-sdk"
+name = "tgg-open-sdk"
 version = "0.2.0"
 edition = "2021"
 description = "Typed client and push connection for the TeamGaGa open-platform Bot APIs"
@@ -8,8 +8,6 @@ repository = "https://github.com/TeamGaga2/open-sdk"
 keywords = ["teamgaga", "bot", "sdk"]
 categories = ["api-bindings", "asynchronous"]
 license = "MIT"
-# Not published to crates.io yet; depend on it by git from GitHub.
-publish = false
 
 [dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls", "http2"] }

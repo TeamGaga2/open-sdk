@@ -764,7 +764,7 @@ impl CommandOption {
 /// A slash-command definition, used to install and update commands.
 ///
 /// ```
-/// use open_sdk::model::{Command, CommandOption, CommandOptionType, CommandType};
+/// use tgg_open_sdk::model::{Command, CommandOption, CommandOptionType, CommandType};
 ///
 /// let command = Command::new("roll", CommandType::ApplicationCommand)
 ///     .description("Roll a die")

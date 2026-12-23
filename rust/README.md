@@ -1,8 +1,8 @@
-# open-sdk
+# tgg-open-sdk
 
 English | [简体中文](README.zh-CN.md)
 
-A Rust Bot SDK for the TeamGaGa open platform. A [Python SDK](../python) and a [TypeScript SDK](../typescript) with the same behavior live in the same repository. It maps each **Bot API** to a method you can call directly, and receives messages and events in real time over a **push connection**. All you need is a Bot Token.
+A Rust Bot SDK for the TeamGaGa open platform. A [Python SDK](https://github.com/TeamGaga2/open-sdk/tree/develop/python) and a [TypeScript SDK](https://github.com/TeamGaga2/open-sdk/tree/develop/typescript) with the same behavior live in the same repository. It maps each **Bot API** to a method you can call directly, and receives messages and events in real time over a **push connection**. All you need is a Bot Token.
 
 - Async only, built on tokio and reqwest, with TLS via rustls
 - One `Client` holds one HTTP connection pool and can be shared with `clone`
@@ -11,17 +11,17 @@ A Rust Bot SDK for the TeamGaGa open platform. A [Python SDK](../python) and a [
 
 ## Quick start
 
-Depend on the crate by git and pin a release tag:
+Install from crates.io:
 
 ```toml
 [dependencies]
-open-sdk = { git = "https://github.com/TeamGaga2/open-sdk.git", tag = "v0.2.0" }
+tgg-open-sdk = "0.2.0"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
 ```rust
-use open_sdk::push::Event;
-use open_sdk::Client;
+use tgg_open_sdk::push::Event;
+use tgg_open_sdk::Client;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -60,7 +60,7 @@ TGG_BOT_TOKEN=xxx cargo run --example echo_bot
 
 ```rust
 use std::time::Duration;
-use open_sdk::{Client, Config};
+use tgg_open_sdk::{Client, Config};
 
 // Token only; everything else uses defaults
 let client = Client::new("your-bot-token")?;
@@ -95,7 +95,7 @@ A `Client` holds a single connection pool, and cloned instances share it. **Reus
 ## Calling an API
 
 ```rust
-use open_sdk::{ChannelId, MessageId};
+use tgg_open_sdk::{ChannelId, MessageId};
 
 let sent = client
     .send_message()
@@ -138,8 +138,8 @@ A few easy mistakes:
 A circle is a channel that holds posts, so its ID is a `ChannelId`. A post needs a title, a body, and a **cover**. The cover and the attachments are `Attachment` values that carry the image's size, dimensions, and blur hash:
 
 ```rust
-use open_sdk::model::Attachment;
-use open_sdk::ChannelId;
+use tgg_open_sdk::model::Attachment;
+use tgg_open_sdk::ChannelId;
 
 let bytes = std::fs::read("cover.jpg")?;
 let uploaded = client.upload_image().image(bytes.clone()).send().await?;
@@ -184,8 +184,8 @@ See [`examples/list_members.rs`](examples/list_members.rs) for a complete exampl
 Every API returns `Result<T, SdkError<E>>`, where `E` is that API's own error enum:
 
 ```rust
-use open_sdk::operation::message::GetMessageError;
-use open_sdk::SdkError;
+use tgg_open_sdk::operation::message::GetMessageError;
+use tgg_open_sdk::SdkError;
 
 match client.get_message().channel_id(c).message_id(m).send().await {
     Ok(message) => println!("{}", message.content),
@@ -223,7 +223,7 @@ The SDK never retries on its own. Write APIs such as sending a message or changi
 ## Push connection
 
 ```rust
-use open_sdk::push::{Event, PushFilter};
+use tgg_open_sdk::push::{Event, PushFilter};
 
 let mut stream = client.push().filter(PushFilter::All).connect().await?;
 while let Some(item) = stream.next().await {
@@ -289,6 +289,4 @@ These are current platform behaviors. The SDK already handles them on the client
 
 ## License
 
-Licensed under the [MIT License](../LICENSE).
-
-The crate is not published to crates.io yet (`Cargo.toml` sets `publish = false`). Depend on it by git from GitHub, as shown in [Quick start](#quick-start).
+Licensed under the [MIT License](https://github.com/TeamGaga2/open-sdk/blob/develop/LICENSE).
