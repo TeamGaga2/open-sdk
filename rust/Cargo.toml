@@ -1,7 +1,7 @@
 [package]
 name = "tgg-open-sdk"
 version = "0.2.0"
-edition = "2021"
+edition = "2024"
 description = "Typed client and push connection for the TeamGaGa open-platform Bot APIs"
 readme = "README.md"
 repository = "https://github.com/TeamGaga2/open-sdk"
